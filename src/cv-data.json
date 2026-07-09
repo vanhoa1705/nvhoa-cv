@@ -1,0 +1,255 @@
+{
+  "heroCopy": {
+    "title": "Nguyen Van Hoa",
+    "subtitle": "Frontend Engineer | ReactJS | Micro-Frontend Architecture",
+    "intro": "A pixel-town CV experience built on a hand-picked reference map. Explore each house, enter the district, and read the story like a quest log.",
+    "hint": "Click any house or sign to send the character there, or use the arrow keys / on-screen arrows to walk around. When the character arrives, a popup opens with the full CV details for that location.",
+    "footer": "Best viewed on desktop. Click-to-move works together with arrow-key movement, and the navigation chips are there if you want a faster tour."
+  },
+  "locations": [
+    {
+      "id": "summary",
+      "label": "Summary",
+      "kind": "district",
+      "accent": "#f59e0b",
+      "districtName": "The Welcome Plaza",
+      "panelTag": "Profile overview",
+      "position": [0, 0, -20],
+      "destination": [0, 0, -16],
+      "scale": [7.5, 5.2, 7.5],
+      "copy": {
+        "heading": "Summary",
+        "subheading": "Frontend Engineer | ReactJS | Micro-Frontend Architecture",
+        "paragraphs": [
+          "Senior Frontend Engineer with 5+ years of experience building scalable, high-performance web applications using React.js, Next.js, TypeScript, and Micro-Frontend Architecture.",
+          "Experienced in frontend architecture, application performance optimization, reusable component design, API integration, and building data-intensive enterprise applications.",
+          "Passionate about writing clean, maintainable code and delivering excellent user experiences."
+        ]
+      }
+    },
+    {
+      "id": "education",
+      "label": "Education",
+      "kind": "district",
+      "accent": "#60a5fa",
+      "districtName": "Education Campus",
+      "panelTag": "Education",
+      "position": [19, 0, -2],
+      "destination": [15.5, 0, -2],
+      "scale": [6.4, 5.8, 6.4],
+      "copy": {
+        "heading": "Education",
+        "subheading": "University of Science - HCM",
+        "paragraphs": ["Sep 2017 - Sep 2021", "Major: Software Engineering", "GPA: 7.88/10"],
+        "bullets": ["Software Engineering foundation", "Strong base in front-end and backend fundamentals"]
+      }
+    },
+    {
+      "id": "skills",
+      "label": "Skills",
+      "kind": "district",
+      "accent": "#a78bfa",
+      "districtName": "Skill Skills",
+      "panelTag": "Skills",
+      "position": [-19, 0, 0],
+      "destination": [-15.5, 0, 0],
+      "scale": [7.2, 5.0, 7.2],
+      "copy": {
+        "skillGroups": [
+          {
+            "title": "Frontend",
+            "items": ["HTML5", "CSS3", "JavaScript (ES6+)", "TypeScript", "React", "Next.js", "Angular 9+", "MobX", "Redux", "Zustand", "TanStack Query", "JWT Authentication", "Ant Design", "Tailwind CSS", "micro-frontends", "responsive & mobile-first layouts", "cross-browser compatibility"]
+          },
+          {
+            "title": "Backend",
+            "items": ["Node.js (NestJS, Express)", "MySQL", "MongoDB"]
+          },
+          {
+            "title": "Architecture & Tools",
+            "items": ["Micro Frontend", "Git", "npm/yarn", "Webpack", "CI/CD", "Jira", "LESS/SCSS", "REST API", "browser testing & debugging", "State Management Architecture"]
+          },
+          {
+            "title": "AI Tools",
+            "items": ["Cursor", "Codex", "Claude"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact",
+      "label": "Contact",
+      "kind": "district",
+      "accent": "#34d399",
+      "districtName": "The Signal Post",
+      "panelTag": "Let’s connect",
+      "position": [0, 0, 20],
+      "destination": [0, 0, 15.5],
+      "scale": [5.8, 5.4, 5.8],
+      "copy": {
+        "heading": "Contact",
+        "subheading": "Let’s connect",
+        "contact": [
+          { "label": "Email", "value": "nvhoa1705@gmail.com" },
+          { "label": "Phone", "value": "0981980599" }
+        ],
+        "paragraphs": ["Open to conversations about frontend architecture, React/Next.js builds, and immersive web experiences."]
+      }
+    }
+  ],
+  "companies": [
+    {
+      "id": "relia",
+      "label": "Relia Software",
+      "accent": "#ef4444",
+      "position": [22, 0, 13],
+      "destination": [22, 0, 16],
+      "scale": [4.7, 4.8, 4.7],
+      "period": "Aug 2025 - Now",
+      "role": "Front-end Developer",
+      "using": ["ReactJS", "NextJS", "Socket", "Redux", "TanStack Query", "Zustand", "TailwindCSS", "Ant Design"],
+      "projects": [
+        {
+          "title": "People Coral",
+          "description": "A dynamic platform designed to manage and visualize organizational structures and employee relationships. It enables teams to maintain accurate personnel data, track role hierarchies, and streamline communication across departments.",
+          "using": ["ReactJS", "Ant design", "Redux", "TanStack Query", "Socket", "TailwindCSS"],
+          "role": [
+            "Implemented features that allow users to customize organizational views.",
+            "Built features on human resource management, organizational structures, and employee relationships.",
+            "Optimized performance for all pages by reducing unnecessary re-renders.",
+            "Refactored legacy frontend architecture and standardized coding patterns across modules.",
+            "Optimized dashboard rendering performance for large datasets.",
+            "Reduced unnecessary re-renders through memoization and state management optimization.",
+            "Refactored legacy frontend modules and standardized coding patterns."
+          ]
+        },
+        {
+          "title": "Visibili.ai",
+          "description": "A platform that can monitor and optimize a brand's visibility across ChatGPT, Claude, Perplexity, and other AI search engines. The ultimate visibility engine for the AI-powered search era.",
+          "using": ["ReactJS", "NextJS", "Zustand", "TailwindCSS"],
+          "role": [
+            "Built and optimized components for data visualization and reporting.",
+            "Integrated APIs to collect, process, and display analytics data dynamically.",
+            "Enhanced performance and user experience through interactive charts.",
+            "Implemented dynamic routing and route-based code splitting, optimized loading performance.",
+            "Developed SSR-enabled pages and dynamic routing using Next.js.",
+            "Implemented route-based code splitting and lazy loading to improve page load performance.",
+            "Integrated REST APIs and optimized client-side rendering.",
+            "Built reusable UI components following responsive design principles."
+          ]
+        }
+      ],
+      "highlights": ["Performance optimization", "Reusable UI systems", "Data visualization", "SSR + routing"]
+    },
+    {
+      "id": "flynk",
+      "label": "Flynk",
+      "accent": "#ef4444",
+      "position": [30, 0, 13],
+      "destination": [30, 0, 16],
+      "scale": [4.6, 4.6, 4.6],
+      "period": "May 2022 - Aug 2025",
+      "role": "Front-end Developer",
+      "using": ["ReactJS", "MobX", "Micro Front-end", "Ant Design", "LESS", "cached data"],
+      "projects": [
+        {
+          "title": "Engyn",
+          "description": "Combines a powerful Forms application with a fluid relational datastore, ensuring users enter correct data into clean data structures that are easy to manage.",
+          "using": ["ReactJS", "MobX", "Ant Design", "Micro-Frontend", "LESS"],
+          "role": [
+            "Optimized inputs for use in forms.",
+            "Collected data and displayed it based on the user’s pre-set configurations.",
+            "Created automation to streamline data collection and management.",
+            "Optimized performance for the project.",
+            "Participated in code reviews and maintained coding standards across frontend modules."
+          ]
+        },
+        {
+          "title": "RedSoda",
+          "description": "Offers live music and DJ services for weddings and events, with customizable packages that include options like acoustic duos, string ensembles, and full bands.",
+          "using": ["ReactJS", "MobX", "Ant design", "LESS"],
+          "role": [
+            "Optimized event management processes, including singer/band management.",
+            "Developed and maintained event management modules for weddings and live music events.",
+            "Integrated APIs for event, performer, and booking management."
+          ]
+        },
+        {
+          "title": "StockShare",
+          "description": "A B2B platform that helps retailers and suppliers manage and share inventory. Retailers can access other stores’ and suppliers’ products to fulfill customer orders, reducing missed sales and expanding offerings without extra inventory costs.",
+          "using": ["ReactJS", "MobX", "Ant design", "LESS"],
+          "role": [
+            "Designed and developed inventory event management features for a B2B inventory-sharing platform.",
+            "Built reusable and maintainable UI components with ReactJS, Ant Design, and LESS.",
+            "Optimized application performance and enhanced user experience."
+          ]
+        },
+        {
+          "title": "Anamatic",
+          "description": "A project that boosts website sales by tracking user interactions with products and using this data to recommend relevant items.",
+          "using": ["JavaScript"],
+          "role": ["Involved gathering user information and designing a UI that aligns with the client’s design."]
+        }
+      ],
+      "highlights": ["Micro-frontend architecture", "Code review culture", "Reusable components", "Performance tuning"]
+    },
+    {
+      "id": "goldeneye",
+      "label": "Goldeneye Technologies",
+      "accent": "#ef4444",
+      "position": [22, 0, 24],
+      "destination": [22, 0, 27],
+      "scale": [4.4, 4.4, 4.4],
+      "period": "Mar 2021 - May 2022",
+      "role": "Front-end Developer",
+      "using": ["Angular", "Angular 9", "Angular 11", "Responsive web", "SCSS"],
+      "projects": [
+        {
+          "title": "Product Planning System",
+          "description": "The PPS System is provided to plan production lines based on collection of historical data and prediction from the help of AI (Artificial Intelligence).",
+          "using": ["Angular 9"],
+          "role": ["Built the front-end for production planning workflows using Angular 9."]
+        },
+        {
+          "title": "Eflow",
+          "description": "The application helps users to create forms and submit it according to their flow, which can be applied for staff when they are on furlough, employee, or customer access management.",
+          "using": ["Angular 11"],
+          "role": ["Built form and workflow screens using Angular 11."]
+        },
+        {
+          "title": "Portal",
+          "description": "Application manage information of users using the company’s services.",
+          "using": ["Angular 11"],
+          "role": ["Implemented user information management screens using Angular 11."]
+        }
+      ],
+      "highlights": ["Angular delivery", "Responsive UI", "Workflow-heavy forms"]
+    },
+    {
+      "id": "unibiz",
+      "label": "Unibiz Internship",
+      "accent": "#ef4444",
+      "position": [30, 0, 24],
+      "destination": [30, 0, 27],
+      "scale": [4.2, 4.2, 4.2],
+      "period": "Jun 2020 - Jan 2021",
+      "role": "Backend Intern",
+      "using": ["Nodejs", "NestJS", "MySQL", "ExpressJS"],
+      "projects": [
+        {
+          "title": "Winemart",
+          "description": "Wine trading website.",
+          "using": ["NodeJS-ExpressJS", "MySQL"],
+          "role": ["Built source code, database design, and wrote API for all modules in the project."]
+        }
+      ],
+      "highlights": ["API design", "Database design", "Backend fundamentals"]
+    }
+  ],
+  "legend": [
+    { "label": "Education", "color": "#60a5fa" },
+    { "label": "Summary", "color": "#f59e0b" },
+    { "label": "Skills", "color": "#a78bfa" },
+    { "label": "Contact", "color": "#34d399" },
+    { "label": "Work Experience", "color": "#ef4444" }
+  ]
+}
