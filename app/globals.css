@@ -246,6 +246,11 @@ p {
   pointer-events: auto;
 }
 
+.pill:disabled {
+  color: var(--wood-soft);
+  cursor: default;
+}
+
 .pill {
   padding: 9px 14px;
   border-color: var(--wood);
@@ -380,6 +385,7 @@ p {
 .modal-card {
   width: min(860px, calc(100vw - 28px));
   max-height: min(84vh, 920px);
+  outline: none;
   overflow: auto;
   padding: 22px;
 }

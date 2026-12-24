@@ -2,17 +2,33 @@
 
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import type { CVArea, CVCompany } from './cv-types';
 import { companies, heroCopy, legend, locations } from './town-data';
 import Hud from './town-map/Hud';
 import Panel from './town-map/Panel';
-import { INITIAL_FLOW, areaFlow } from './town-map/area-flow';
+import { INITIAL_FLOW, areaFlow, joinScene } from './town-map/area-flow';
+import { useDialogFocus } from './town-map/use-dialog-focus';
 import { KeyState } from './village/movement';
 import { nextLevel, readStoredLevel, storeLevel } from './village/quality';
 import type { QualityLevel } from './village/quality';
+import type { VillageCanvasProps } from './town-map/VillageCanvas';
 import type { VillageScene } from './village/village-scene';
 
-const VillageCanvas = dynamic(() => import('./town-map/VillageCanvas'), { ssr: false });
+/** Stands in for the village when its code cannot be downloaded, so that the menu stays usable. */
+function MissingVillage({ onUnavailable }: { onUnavailable(): void }) {
+  useEffect(onUnavailable, []);
+  return null;
+}
+
+const VillageCanvas = dynamic<VillageCanvasProps>(
+  () =>
+    import('./town-map/VillageCanvas').catch((error) => {
+      console.error(error);
+      return { default: MissingVillage };
+    }),
+  { ssr: false }
+);
 
 const AREAS: readonly CVArea[] = [...locations, ...companies];
 const NO_SCENE = '3D view is not available on this device. You can still read every section from the menu.';
@@ -54,6 +70,7 @@ export default function TownMapApp() {
   const projectCount = isCompany(active) ? active.projects.length : 0;
   const locked = active !== null || pending !== null;
   const hasScene = !unavailable;
+  const { background, target } = useDialogFocus(active?.id ?? (pending && `enter-${pending.id}`));
 
   const steer = useCallback(() => scene?.setInput(keys.direction()), [scene, keys]);
 
@@ -101,7 +118,8 @@ export default function TownMapApp() {
 
   // The menu works while the village is still being built: catch up with what was opened meanwhile.
   const welcome = (created: VillageScene) => {
-    if (flow.active) created.standAt(flow.active);
+    joinScene(flow, created, dispatch);
+    setOverview(false);
     setScene(created);
   };
 
@@ -119,7 +137,7 @@ export default function TownMapApp() {
   }, []);
 
   useEffect(() => {
-    if (!autoQuality) scene?.setQuality(quality, true);
+    scene?.setQuality(quality, !autoQuality);
   }, [scene, quality, autoQuality]);
 
   useEffect(() => {
@@ -134,7 +152,7 @@ export default function TownMapApp() {
     const { code } = event;
     if (code === 'Escape' && locked) {
       leave();
-    } else if (pending && (code === 'Enter' || code === 'NumpadEnter')) {
+    } else if (pending && !(event.target instanceof HTMLButtonElement) && (code === 'Enter' || code === 'NumpadEnter')) {
       event.preventDefault();
       confirmEnter();
     } else if (projectCount > 0 && (code === 'ArrowLeft' || code === 'ArrowRight')) {
@@ -184,62 +202,65 @@ export default function TownMapApp() {
 
   return (
     <div className="app">
-      {screen === 'desktop' && hasScene && (
-        <VillageCanvas
-          areas={AREAS}
-          activeId={flow.active}
-          visited={flow.visited}
-          onReady={welcome}
-          onProgress={(done, total) => setProgress(done / total)}
-          onSiteClick={walkTo}
-          onArrive={(id) => dispatch({ type: 'arrive', id })}
-          onLeave={() => dispatch({ type: 'leaveDoor' })}
-          onQuality={setQuality}
-          onUnavailable={loseScene}
-        />
-      )}
-      {hasScene && !scene && (
-        <div className="card loading-card" role="status">
-          <h2>{heroCopy.title}</h2>
-          <p>{heroCopy.subtitle}</p>
-          <progress value={progress} max={1} aria-label="Building the village" />
-          <p className="loading-note">Building the village. The menu already works.</p>
-        </div>
-      )}
-      <div className={`scene-hud ${hudOpen ? '' : 'hud-closed'}`}>
-        <Hud
-          heroCopy={heroCopy}
-          legend={legend}
-          showHowTo={showHowTo}
-          open={hudOpen}
-          sections={locations}
-          companies={companies}
-          activeId={flow.active}
-          visited={flow.visited}
-          hasScene={hasScene}
-          overview={overview}
-          quality={quality}
-          autoQuality={autoQuality}
-          onOpenArea={openArea}
-          onToggleHowTo={() => setShowHowTo((current) => !current)}
-          onToggleOpen={() => setHudOpen((current) => !current)}
-          onToggleView={toggleView}
-          onNextQuality={() => chooseQuality(nextLevel(quality))}
-          onArrowDown={(code) => {
-            if (locked) return;
-            keys.press(code);
-            steer();
-          }}
-          onArrowUp={(code) => {
-            keys.release(code);
-            steer();
-          }}
-        />
-        {!locked && (
-          <div className="toast" role="status">
-            {hasScene ? toast : NO_SCENE}
+      <div ref={background}>
+        {screen === 'desktop' && hasScene && (
+          <VillageCanvas
+            areas={AREAS}
+            activeId={flow.active}
+            visited={flow.visited}
+            onReady={welcome}
+            onProgress={(done, total) => setProgress(done / total)}
+            onSiteClick={walkTo}
+            onArrive={(id) => dispatch({ type: 'arrive', id })}
+            onLeave={() => dispatch({ type: 'leaveDoor' })}
+            onQuality={setQuality}
+            onUnavailable={loseScene}
+          />
+        )}
+        {hasScene && !scene && (
+          <div className="card loading-card" role="status">
+            <h2>{heroCopy.title}</h2>
+            <p>{heroCopy.subtitle}</p>
+            <progress value={progress} max={1} aria-label="Building the village" />
+            <p className="loading-note">Building the village. The menu already works.</p>
           </div>
         )}
+        <div className={`scene-hud ${hudOpen ? '' : 'hud-closed'}`}>
+          <Hud
+            heroCopy={heroCopy}
+            legend={legend}
+            showHowTo={showHowTo}
+            open={hudOpen}
+            sections={locations}
+            companies={companies}
+            activeId={flow.active}
+            visited={flow.visited}
+            hasScene={hasScene}
+            sceneReady={scene !== null}
+            overview={overview}
+            quality={quality}
+            autoQuality={autoQuality}
+            onOpenArea={openArea}
+            onToggleHowTo={() => setShowHowTo((current) => !current)}
+            onToggleOpen={() => setHudOpen((current) => !current)}
+            onToggleView={toggleView}
+            onNextQuality={() => chooseQuality(nextLevel(quality))}
+            onArrowDown={(code) => {
+              if (locked) return;
+              keys.press(code);
+              steer();
+            }}
+            onArrowUp={(code) => {
+              keys.release(code);
+              steer();
+            }}
+          />
+          {!locked && (
+            <div className="toast" role="status">
+              {hasScene ? toast : NO_SCENE}
+            </div>
+          )}
+        </div>
       </div>
       {pending && (
         <div className="confirm-backdrop" onClick={leave}>
@@ -256,7 +277,7 @@ export default function TownMapApp() {
               <button type="button" className="confirm-btn secondary" onClick={leave}>
                 Not now
               </button>
-              <button type="button" className="confirm-btn primary" onClick={confirmEnter} autoFocus>
+              <button type="button" className="confirm-btn primary" onClick={confirmEnter} ref={target as RefObject<HTMLButtonElement>}>
                 Enter
               </button>
             </div>
@@ -265,6 +286,7 @@ export default function TownMapApp() {
       )}
       <Panel
         activeArea={active}
+        dialogRef={target}
         projectIndex={flow.projectIndex}
         onPrevProject={() => moveProject(-1)}
         onNextProject={() => moveProject(1)}

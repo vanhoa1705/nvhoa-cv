@@ -9,13 +9,15 @@ function isCompanyArea(area: CVArea): area is CVCompany {
 
 interface PanelProps {
   activeArea: CVArea | null;
+  /** The scrolling card: with focus on it, the arrow and page keys scroll. */
+  dialogRef: React.RefObject<HTMLElement | null>;
   projectIndex: number;
   onPrevProject: () => void;
   onNextProject: () => void;
   onClose: () => void;
 }
 
-export default function Panel({ activeArea, projectIndex, onPrevProject, onNextProject, onClose }: PanelProps) {
+export default function Panel({ activeArea, dialogRef, projectIndex, onPrevProject, onNextProject, onClose }: PanelProps) {
   if (!activeArea) return null;
 
   const isCompany = isCompanyArea(activeArea);
@@ -27,7 +29,15 @@ export default function Panel({ activeArea, projectIndex, onPrevProject, onNextP
     { className: 'modal-backdrop', onClick: onClose },
     e(
       'aside',
-      { className: 'card modal-card', role: 'dialog', 'aria-modal': true, 'aria-label': activeArea.label, onClick: (event: React.MouseEvent) => event.stopPropagation() },
+      {
+        ref: dialogRef,
+        tabIndex: -1,
+        className: 'card modal-card',
+        role: 'dialog',
+        'aria-modal': true,
+        'aria-label': activeArea.label,
+        onClick: (event: React.MouseEvent) => event.stopPropagation()
+      },
       e(
         'header',
         { className: 'modal-header' },

@@ -20,6 +20,18 @@ function open(state: FlowState, id: string): FlowState {
   return { active: id, pending: null, dismissed: null, projectIndex: 0, visited };
 }
 
+/** Brings a scene that has just become ready in line with what happened in the menu while it was being built. */
+export function joinScene(
+  flow: FlowState,
+  scene: { standAt(id: string): void },
+  dispatch: (action: FlowAction) => void
+): void {
+  const place = flow.active ?? flow.pending;
+  if (place) scene.standAt(place);
+  // The visitor starts at the gate, so they are not at the door they closed.
+  else dispatch({ type: 'leaveDoor' });
+}
+
 export function areaFlow(state: FlowState, action: FlowAction): FlowState {
   switch (action.type) {
     case 'arrive':

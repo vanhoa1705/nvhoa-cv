@@ -3,7 +3,7 @@ import type { CVArea } from '../cv-types';
 import type { QualityLevel } from '../village/quality';
 import { VillageScene } from '../village/village-scene';
 
-interface VillageCanvasProps {
+export interface VillageCanvasProps {
   areas: readonly CVArea[];
   activeId: string | null;
   visited: readonly string[];

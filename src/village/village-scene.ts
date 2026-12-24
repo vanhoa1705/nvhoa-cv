@@ -268,13 +268,15 @@ export class VillageScene {
 
   /** The opening flight shows the whole village at once, which says little about the walk that follows. */
   private watchSpeed(elapsed: number): void {
-    const lower = this.rig.inIntro ? null : this.governor.frame(elapsed);
+    const lower = this.governor.frame(elapsed, this.rig.inIntro);
     if (!lower) return;
     this.applyLevel(lower);
     this.events.onQuality(lower);
   }
 
   private applyLevel(level: QualityLevel): void {
+    // Resizing clears the picture, so not without need.
+    if (level === this.level) return;
     this.level = level;
     const { width, height, pixelRatio } = this.screen;
     this.resize(width, height, pixelRatio);

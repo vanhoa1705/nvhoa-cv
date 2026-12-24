@@ -35,6 +35,24 @@ describe('QualityGovernor', () => {
     expect(changes.every((change) => change === null)).toBe(true);
   });
 
+  it('goes straight to low when every frame takes ages', () => {
+    const governor = new QualityGovernor('high', false);
+    expect([1100, 6400, 300].map((ms) => governor.frame(ms))).toEqual([null, null, 'low']);
+  });
+
+  it('still lowers a slow machine that also stutters once a second', () => {
+    const governor = new QualityGovernor('high', false);
+    const changes = [];
+    for (let i = 0; i < 6; i++) changes.push(governor.frame(300), ...play(governor, 25, 0.8));
+    expect(changes.filter(Boolean)).toContain('medium');
+  });
+
+  it('judges the opening flight only by extremely long frames', () => {
+    const governor = new QualityGovernor('high', false);
+    for (let i = 0; i < 200; i++) expect(governor.frame(40, true)).toBeNull();
+    expect([400, 400, 400].map((ms) => governor.frame(ms, true))).toEqual([null, null, 'low']);
+  });
+
   it('never overrules a level chosen by hand', () => {
     expect(play(new QualityGovernor('high', true), 10, 10)).toEqual([]);
   });

@@ -21,6 +21,8 @@ interface HudProps {
   visited: readonly string[];
   /** False without a 3D view: only the menu is left. */
   hasScene: boolean;
+  /** False while the village is still being built. */
+  sceneReady: boolean;
   overview: boolean;
   quality: QualityLevel;
   /** Chosen by the scene rather than by the visitor. */
@@ -87,7 +89,7 @@ export default function Hud(props: HudProps) {
       </div>
       {hasScene && (
         <div className="top-actions">
-          <button type="button" className="pill" onClick={props.onToggleView}>
+          <button type="button" className="pill" onClick={props.onToggleView} disabled={!props.sceneReady}>
             {overview ? 'Follow' : 'Village view'}
           </button>
           <button type="button" className="pill" onClick={props.onNextQuality}>
