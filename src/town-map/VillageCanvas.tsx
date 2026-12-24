@@ -17,7 +17,7 @@ interface VillageCanvasProps {
   onUnavailable(): void;
 }
 
-/** Signs of tall or distant landmarks stay readable at the top edge instead of sliding out of the window. */
+/** The sign of a tall landmark stays readable at the top edge when its roof is out of the picture. */
 const SIGN_TOP = 44;
 
 /** Shows the 3D village with a clickable name sign over every landmark. */
@@ -50,10 +50,8 @@ export default function VillageCanvas(props: VillageCanvasProps) {
     const placeSign = (id: string, x: number, y: number, visible: boolean) => {
       const sign = signs.current.get(id);
       if (!sign) return;
-      const height = parent.clientHeight;
-      const shown = visible && x > 0 && x < parent.clientWidth && y > -height * 2.5 && y < height;
-      sign.style.visibility = shown ? 'visible' : 'hidden';
-      if (shown) sign.style.transform = `translate(-50%, -100%) translate(${x}px, ${Math.max(y, SIGN_TOP)}px)`;
+      sign.style.visibility = visible ? 'visible' : 'hidden';
+      if (visible) sign.style.transform = `translate(-50%, -100%) translate(${x}px, ${Math.max(y, SIGN_TOP)}px)`;
     };
     const markHovered = (hovered: string | null) => {
       signs.current.forEach((sign, id) => sign.classList.toggle('hovered', id === hovered));

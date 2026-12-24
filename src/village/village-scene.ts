@@ -168,12 +168,20 @@ export class VillageScene {
     this.rig.follow();
   }
 
-  /** Reports where each name sign belongs, in CSS pixels from the top left of the canvas. */
+  /**
+   * Reports where each name sign belongs, in CSS pixels from the top left of the canvas. A landmark counts as visible
+   * when its top or its foot is in the picture, so `y` can lie above the canvas for a tall one seen from close by.
+   */
   projectLabels(write: (id: string, x: number, y: number, visible: boolean) => void): void {
     const { clientWidth, clientHeight } = this.canvas;
+    const p = this.projected;
+    const inPicture = () => p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1;
     for (const { id, x, z, labelHeight } of SITES) {
-      const p = this.projected.set(x, labelHeight, z).project(this.camera);
-      write(id, ((p.x + 1) / 2) * clientWidth, ((1 - p.y) / 2) * clientHeight, p.z < 1);
+      p.set(x, 0, z).project(this.camera);
+      const footVisible = inPicture();
+      p.set(x, labelHeight, z).project(this.camera);
+      const visible = inPicture() || (footVisible && p.z < 1);
+      write(id, ((p.x + 1) / 2) * clientWidth, ((1 - p.y) / 2) * clientHeight, visible);
     }
   }
 

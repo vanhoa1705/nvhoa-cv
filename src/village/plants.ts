@@ -182,8 +182,7 @@ function areca(detail: PlantDetail): PlantModel {
     const trunk = limb([0, 0, 0], [0, 7, 0], 0.13, 0.09, { sides: 5, segments: 1 }, '#a3967c');
     return { leaf: null, wood: mergeSolid([trunk, ...fronds(9, 7, { ...leaf, width: 0.6, leaflets: 8 }, droops)]) };
   }
-  const bend = [0.12, 0, 0] as const;
-  const trunk = limb([0, 0, 0], [0, 6.4, 0], 0.13, 0.09, { sides: 9, segments: 6, bend, flare: 0.08 }, '#a3967c');
+  const trunk = limb([0, 0, 0], [0, 6.4, 0], 0.13, 0.09, { sides: 9, segments: 6, flare: 0.08 }, '#a3967c');
   const rings = Array.from({ length: 16 }, (_, i) => {
     const y = 0.35 + i * 0.36;
     const radius = 0.142 - i * 0.002;
