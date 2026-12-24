@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { CVArea } from '../cv-types';
+import type { QualityLevel } from '../village/quality';
 import { VillageScene } from '../village/village-scene';
 
 interface VillageCanvasProps {
@@ -11,6 +12,7 @@ interface VillageCanvasProps {
   onSiteClick(id: string): void;
   onArrive(id: string): void;
   onLeave(id: string): void;
+  onQuality(level: QualityLevel): void;
   /** No WebGL2, the scene failed to build, or the graphics card dropped it. */
   onUnavailable(): void;
 }
@@ -65,6 +67,7 @@ export default function VillageCanvas(props: VillageCanvasProps) {
         onArrive: (id) => latest.current.onArrive(id),
         onLeave: (id) => latest.current.onLeave(id),
         onProgress: (done, total) => latest.current.onProgress(done, total),
+        onQuality: (level) => latest.current.onQuality(level),
         onContextLost: () => latest.current.onUnavailable(),
         onFrame: () => scene?.projectLabels(placeSign)
       },
@@ -75,6 +78,9 @@ export default function VillageCanvas(props: VillageCanvasProps) {
         resize();
         observer.observe(parent);
         latest.current.onReady(created);
+        if (new URLSearchParams(window.location.search).has('bench')) {
+          import('../village/bench').then(({ runBench }) => runBench(created)).catch(console.error);
+        }
       },
       (error) => {
         if (abort.signal.aborted) return;

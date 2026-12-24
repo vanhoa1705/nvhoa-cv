@@ -8,6 +8,8 @@ import Hud from './town-map/Hud';
 import Panel from './town-map/Panel';
 import { INITIAL_FLOW, areaFlow } from './town-map/area-flow';
 import { KeyState } from './village/movement';
+import { nextLevel, readStoredLevel, storeLevel } from './village/quality';
+import type { QualityLevel } from './village/quality';
 import type { VillageScene } from './village/village-scene';
 
 const VillageCanvas = dynamic(() => import('./town-map/VillageCanvas'), { ssr: false });
@@ -17,6 +19,7 @@ const NO_SCENE = '3D view is not available on this device. You can still read ev
 /** `unknown` until the browser has told the width, so that phones never start loading the village. */
 type Screen = 'unknown' | 'mobile' | 'desktop';
 
+const browserStorage = () => window.localStorage;
 const areaById = (id: string | null) => AREAS.find((area) => area.id === id) ?? null;
 const isCompany = (area: CVArea | null): area is CVCompany => area !== null && 'projects' in area;
 
@@ -42,6 +45,8 @@ export default function TownMapApp() {
   const [showHowTo, setShowHowTo] = useState(false);
   const [hudOpen, setHudOpen] = useState(true);
   const [overview, setOverview] = useState(false);
+  const [quality, setQuality] = useState<QualityLevel>('high');
+  const [autoQuality, setAutoQuality] = useState(true);
   const [keys] = useState(() => new KeyState());
 
   const active = areaById(flow.active);
@@ -82,6 +87,12 @@ export default function TownMapApp() {
     setOverview(!overview);
   };
 
+  const chooseQuality = (level: QualityLevel) => {
+    setQuality(level);
+    setAutoQuality(false);
+    storeLevel(browserStorage, level);
+  };
+
   const loseScene = () => {
     setScene(null);
     setUnavailable(true);
@@ -99,6 +110,17 @@ export default function TownMapApp() {
     steer();
     scene?.setPaused(locked);
   }, [scene, locked, keys, steer]);
+
+  useEffect(() => {
+    const stored = readStoredLevel(browserStorage);
+    if (!stored) return;
+    setQuality(stored);
+    setAutoQuality(false);
+  }, []);
+
+  useEffect(() => {
+    if (!autoQuality) scene?.setQuality(quality, true);
+  }, [scene, quality, autoQuality]);
 
   useEffect(() => {
     if (screen === 'mobile') {
@@ -172,6 +194,7 @@ export default function TownMapApp() {
           onSiteClick={walkTo}
           onArrive={(id) => dispatch({ type: 'arrive', id })}
           onLeave={() => dispatch({ type: 'leaveDoor' })}
+          onQuality={setQuality}
           onUnavailable={loseScene}
         />
       )}
@@ -195,10 +218,13 @@ export default function TownMapApp() {
           visited={flow.visited}
           hasScene={hasScene}
           overview={overview}
+          quality={quality}
+          autoQuality={autoQuality}
           onOpenArea={openArea}
           onToggleHowTo={() => setShowHowTo((current) => !current)}
           onToggleOpen={() => setHudOpen((current) => !current)}
           onToggleView={toggleView}
+          onNextQuality={() => chooseQuality(nextLevel(quality))}
           onArrowDown={(code) => {
             if (locked) return;
             keys.press(code);

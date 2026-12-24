@@ -1,4 +1,7 @@
 import type { CVArea, CVHeroCopy, CVLegendItem } from '../cv-types';
+import type { QualityLevel } from '../village/quality';
+
+const LEVEL_NAMES: Record<QualityLevel, string> = { high: 'High', medium: 'Medium', low: 'Low' };
 
 const ARROWS = [
   { code: 'ArrowUp', label: '▲', name: 'Walk up' },
@@ -19,10 +22,14 @@ interface HudProps {
   /** False without a 3D view: only the menu is left. */
   hasScene: boolean;
   overview: boolean;
+  quality: QualityLevel;
+  /** Chosen by the scene rather than by the visitor. */
+  autoQuality: boolean;
   onOpenArea(id: string): void;
   onToggleHowTo(): void;
   onToggleOpen(): void;
   onToggleView(): void;
+  onNextQuality(): void;
   onArrowDown(code: string): void;
   onArrowUp(code: string): void;
 }
@@ -82,6 +89,10 @@ export default function Hud(props: HudProps) {
         <div className="top-actions">
           <button type="button" className="pill" onClick={props.onToggleView}>
             {overview ? 'Follow' : 'Village view'}
+          </button>
+          <button type="button" className="pill" onClick={props.onNextQuality}>
+            Graphics: {LEVEL_NAMES[props.quality]}
+            {props.autoQuality && ' (auto)'}
           </button>
           <button
             type="button"

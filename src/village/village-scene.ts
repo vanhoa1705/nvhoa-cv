@@ -9,6 +9,8 @@ import { SITES, STATIC_OBSTACLES, bridgeHeight } from './layout';
 import type { Vec2 } from './layout';
 import { NavGrid } from './navigation';
 import { Picker } from './picker';
+import { QUALITY, QualityGovernor } from './quality';
+import type { QualityLevel } from './quality';
 import { plantObstacles } from './scatter';
 import { Visitor } from './visitor';
 import { VillageWorld } from './world';
@@ -19,6 +21,8 @@ export interface SceneEvents {
   onArrive(id: string): void;
   onLeave(id: string): void;
   onProgress(done: number, total: number): void;
+  /** The scene lowered its own graphics level because the machine is too slow. */
+  onQuality(level: QualityLevel): void;
   onContextLost(): void;
   /** After every drawn frame: the moment to move name signs. */
   onFrame(): void;
@@ -27,7 +31,8 @@ export interface SceneEvents {
 const SKY = '#cfe4e6';
 /** Trees within this distance cast full shadows; the rest use their light shape. */
 const SHADOW_RADIUS = 40;
-const LIMITS = { nearLimit: 38, grassLimit: 46 };
+
+type Point3 = Vec2 & { y: number };
 
 const STANDING: Vec2 = { x: 0, z: 0 };
 /** Longest frame the animations follow; after a pause they carry on from where they were. */
@@ -47,6 +52,9 @@ export class VillageScene {
   private visitor: Visitor | null = null;
   private picker: Picker | null = null;
   private input: Vec2 = STANDING;
+  private level: QualityLevel = 'high';
+  private governor = new QualityGovernor('high', false);
+  private screen = { width: 1, height: 1, pixelRatio: 1 };
   private paused = false;
   private lastFrame = 0;
   private frameId = 0;
@@ -92,10 +100,43 @@ export class VillageScene {
 
   resize(width: number, height: number, pixelRatio: number): void {
     if (this.disposed || width <= 0 || height <= 0) return;
-    this.renderer.setPixelRatio(Math.min(pixelRatio, 1.5));
+    this.screen = { width, height, pixelRatio };
+    this.renderer.setPixelRatio(Math.min(pixelRatio, QUALITY[this.level].pixelRatio));
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+  }
+
+  /** Uses this level from now on; a `locked` one is never lowered automatically. */
+  setQuality(level: QualityLevel, locked: boolean): void {
+    this.governor = new QualityGovernor(level, locked);
+    this.applyLevel(level);
+  }
+
+  /** Draws one fixed view over and over and waits for the graphics card each time. Leaves the scene as it was. */
+  measure(level: QualityLevel, from: Point3, to: Point3, frames: number): { ms: number; triangles: number; calls: number } {
+    const before = { level: this.level, position: this.camera.position.clone(), turn: this.camera.quaternion.clone() };
+    const gl = this.renderer.getContext();
+    const pixel = new Uint8Array(4);
+    const draw = (count: number) => {
+      for (let i = 0; i < count; i++) {
+        this.renderer.render(this.scene, this.camera);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      }
+    };
+    this.applyLevel(level);
+    this.camera.position.set(from.x, from.y, from.z);
+    this.camera.lookAt(to.x, to.y, to.z);
+    this.world?.updateDetail(this.camera.position, QUALITY[level]);
+    draw(4);
+    const start = performance.now();
+    draw(frames);
+    const ms = (performance.now() - start) / frames;
+    const { triangles, calls } = this.renderer.info.render;
+    this.camera.position.copy(before.position);
+    this.camera.quaternion.copy(before.turn);
+    this.applyLevel(before.level);
+    return { ms, triangles, calls };
   }
 
   walkTo(siteId: string): void {
@@ -204,16 +245,32 @@ export class VillageScene {
 
   private readonly frame = (now: number): void => {
     this.frameId = requestAnimationFrame(this.frame);
-    const dt = Math.min((now - this.lastFrame) / 1000, LONGEST_FRAME);
+    const elapsed = now - this.lastFrame;
     this.lastFrame = now;
-    if (document.hidden || dt <= 0) return;
+    if (document.hidden || elapsed <= 0) return;
+    const dt = Math.min(elapsed / 1000, LONGEST_FRAME);
+    this.watchSpeed(elapsed);
     this.moveVisitor(dt);
     this.picker?.updateHover();
     this.world?.animateWater(now / 1000);
-    this.world?.updateDetail(this.camera.position, LIMITS);
+    this.world?.updateDetail(this.camera.position, QUALITY[this.level]);
     this.renderer.render(this.scene, this.camera);
     this.events.onFrame();
   };
+
+  /** The opening flight shows the whole village at once, which says little about the walk that follows. */
+  private watchSpeed(elapsed: number): void {
+    const lower = this.rig.inIntro ? null : this.governor.frame(elapsed);
+    if (!lower) return;
+    this.applyLevel(lower);
+    this.events.onQuality(lower);
+  }
+
+  private applyLevel(level: QualityLevel): void {
+    this.level = level;
+    const { width, height, pixelRatio } = this.screen;
+    this.resize(width, height, pixelRatio);
+  }
 
   private moveVisitor(dt: number): void {
     if (!this.visitor) return;

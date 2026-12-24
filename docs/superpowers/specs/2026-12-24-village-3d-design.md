@@ -52,7 +52,15 @@ Người xem là **tech lead và HR**. HR phải tới được nội dung CV th
 | Toàn cảnh | 29,6 ms / 5,03 triệu tam giác | 14,1 ms / 1,02 triệu | 9,8 ms |
 | Theo nhân vật | 12,8 ms / 5,03 triệu | 7,0 ms / 0,59 triệu | 3,8 ms |
 
-Cách đạt được: cây hai mức chi tiết theo khoảng cách, chia ô để bỏ phần ngoài khung hình, khối mảnh dùng hộp 12 tam giác, bóng của cảnh tĩnh chỉ tính một lần, tự hạ mức đồ họa khi máy chậm. Dựng cảnh mất khoảng 1 giây trên máy này. Chưa đo trên laptop yếu.
+Bản hoàn chỉnh, đo bằng `?bench` cùng điều kiện:
+
+| | High | Medium | Low |
+|---|---|---|---|
+| Toàn cảnh | 12,7 ms / 0,94 triệu / 530 lệnh vẽ | 11,3 ms | 10,9 ms |
+| Theo nhân vật | 5,8 ms / 0,53 triệu / 75 | 4,4 ms | 3,0 ms |
+| Phố tháp | 11,4 ms / 0,66 triệu / 253 | 8,1 ms | 6,0 ms |
+
+Cách đạt được: cây hai mức chi tiết theo khoảng cách, chia ô để bỏ phần ngoài khung hình, khối mảnh dùng hộp 12 tam giác, bóng của cảnh tĩnh chỉ tính một lần, tự hạ mức đồ họa khi máy chậm. Dựng cảnh mất khoảng 1 giây trên máy này. **Chưa đo trên laptop yếu**: mở trang với `?bench` trên máy đó và đọc dòng `BENCH` trong console.
 
 ## Các cách đã cân nhắc
 
