@@ -1,41 +1,85 @@
 import { useEffect, useRef } from 'react';
+import type { CVArea } from '../cv-types';
 import { VillageScene } from '../village/village-scene';
 
-/** Mounts the 3D village. Each mount gets its own canvas, because a disposed WebGL context cannot be used again. */
-export default function VillageCanvas() {
+interface VillageCanvasProps {
+  areas: readonly CVArea[];
+  activeId: string | null;
+  visited: readonly string[];
+  onReady(scene: VillageScene): void;
+  onProgress(done: number, total: number): void;
+  onSiteClick(id: string): void;
+  onArrive(id: string): void;
+  onLeave(id: string): void;
+  /** No WebGL2, the scene failed to build, or the graphics card dropped it. */
+  onUnavailable(): void;
+}
+
+/** Signs of tall or distant landmarks stay readable at the top edge instead of sliding out of the window. */
+const SIGN_TOP = 44;
+
+/** Shows the 3D village with a clickable name sign over every landmark. */
+export default function VillageCanvas(props: VillageCanvasProps) {
+  const { areas, activeId, visited, onSiteClick } = props;
   const holder = useRef<HTMLDivElement>(null);
+  const signs = useRef(new Map<string, HTMLButtonElement>());
+  const latest = useRef(props);
+
+  useEffect(() => {
+    latest.current = props;
+  });
 
   useEffect(() => {
     const parent = holder.current;
+    if (!parent) return undefined;
+    if (!VillageScene.supported()) {
+      latest.current.onUnavailable();
+      return undefined;
+    }
+    // Each mount gets its own canvas, because a disposed WebGL context cannot be used again.
     const canvas = document.createElement('canvas');
-    canvas.style.cssText = 'display:block;width:100%;height:100%';
-    parent.append(canvas);
+    canvas.className = 'village-view';
+    parent.prepend(canvas);
     const abort = new AbortController();
     let scene: VillageScene | null = null;
     const resize = () => scene?.resize(parent.clientWidth, parent.clientHeight, window.devicePixelRatio);
     const observer = new ResizeObserver(resize);
-    const ignore = () => {};
+
+    const placeSign = (id: string, x: number, y: number, visible: boolean) => {
+      const sign = signs.current.get(id);
+      if (!sign) return;
+      const height = parent.clientHeight;
+      const shown = visible && x > 0 && x < parent.clientWidth && y > -height * 2.5 && y < height;
+      sign.style.visibility = shown ? 'visible' : 'hidden';
+      if (shown) sign.style.transform = `translate(-50%, -100%) translate(${x}px, ${Math.max(y, SIGN_TOP)}px)`;
+    };
+    const markHovered = (hovered: string | null) => {
+      signs.current.forEach((sign, id) => sign.classList.toggle('hovered', id === hovered));
+    };
+
     VillageScene.create(
       canvas,
       {
-        onSiteClick: (id) => scene?.walkTo(id),
-        onHover: ignore,
-        onArrive: (id) => console.log(`arrive ${id}`),
-        onLeave: (id) => console.log(`leave ${id}`),
-        onProgress: (done, total) => console.log(`village ${done}/${total}`),
-        onContextLost: ignore,
-        onFrame: ignore
+        onSiteClick: (id) => latest.current.onSiteClick(id),
+        onHover: markHovered,
+        onArrive: (id) => latest.current.onArrive(id),
+        onLeave: (id) => latest.current.onLeave(id),
+        onProgress: (done, total) => latest.current.onProgress(done, total),
+        onContextLost: () => latest.current.onUnavailable(),
+        onFrame: () => scene?.projectLabels(placeSign)
       },
       abort.signal
     ).then(
       (created) => {
         scene = created;
-        Object.assign(window, { village: created });
         resize();
         observer.observe(parent);
+        latest.current.onReady(created);
       },
       (error) => {
-        if (!abort.signal.aborted) console.error(error);
+        if (abort.signal.aborted) return;
+        console.error(error);
+        latest.current.onUnavailable();
       }
     );
     return () => {
@@ -46,5 +90,23 @@ export default function VillageCanvas() {
     };
   }, []);
 
-  return <div ref={holder} style={{ position: 'fixed', inset: 0 }} />;
+  return (
+    <div ref={holder} className="village">
+      {areas.map((area) => (
+        <button
+          key={area.id}
+          ref={(node) => {
+            if (node) signs.current.set(area.id, node);
+            else signs.current.delete(area.id);
+          }}
+          type="button"
+          className={`sign ${visited.includes(area.id) ? 'visited' : ''} ${activeId === area.id ? 'active' : ''}`}
+          style={{ borderColor: area.accent }}
+          onClick={() => onSiteClick(area.id)}
+        >
+          {area.label}
+        </button>
+      ))}
+    </div>
+  );
 }

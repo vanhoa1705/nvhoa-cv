@@ -13,7 +13,8 @@ interface Flight {
   target: Vector3;
 }
 
-const OVERVIEW = { target: new Vector3(0, 3, 0), offset: new Vector3(0, 49, 86), farthest: 130 };
+/** Aims west of the middle, so that the menu on the left does not cover the village. */
+const OVERVIEW = { target: new Vector3(-6, 3, 0), offset: new Vector3(0, 49, 86), farthest: 130 };
 const FOLLOW = { eyeHeight: 1.4, offset: new Vector3(3, 11.1, 17), farthest: 60 };
 /** The overview is framed for this shape of window; narrower ones step back. */
 const FRAMED_ASPECT = 1.6;

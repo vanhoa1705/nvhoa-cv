@@ -27,7 +27,7 @@ export default function Panel({ activeArea, projectIndex, onPrevProject, onNextP
     { className: 'modal-backdrop', onClick: onClose },
     e(
       'aside',
-      { className: 'modal-card', onClick: (event: React.MouseEvent) => event.stopPropagation() },
+      { className: 'card modal-card', role: 'dialog', 'aria-modal': true, 'aria-label': activeArea.label, onClick: (event: React.MouseEvent) => event.stopPropagation() },
       e(
         'header',
         { className: 'modal-header' },
@@ -149,7 +149,7 @@ export default function Panel({ activeArea, projectIndex, onPrevProject, onNextP
       e(
         'div',
         { className: 'footer-note' },
-        'Tip: click another house to continue exploring, use the arrows in company popups to switch projects, or close the board and roam around the town.'
+        'Tip: use the left and right arrow keys to switch projects in a company, or press Escape to go back to the village.'
       )
     )
   );

@@ -1,200 +1,140 @@
-import React from 'react';
 import type { CVArea, CVHeroCopy, CVLegendItem } from '../cv-types';
 
-const e: typeof React.createElement = React.createElement;
-
-type Direction = 'up' | 'down' | 'left' | 'right';
+const ARROWS = [
+  { code: 'ArrowUp', label: '▲', name: 'Walk up' },
+  { code: 'ArrowLeft', label: '◀', name: 'Walk left' },
+  { code: 'ArrowDown', label: '▼', name: 'Walk down' },
+  { code: 'ArrowRight', label: '▶', name: 'Walk right' }
+] as const;
 
 interface HudProps {
   heroCopy: CVHeroCopy;
-  legend: CVLegendItem[];
-  hoveredLabel: string;
+  legend: readonly CVLegendItem[];
   showHowTo: boolean;
-  compactHudOpen: boolean;
-  quickVisitZones: CVArea[];
-  workVisitZones: CVArea[];
-  activeAreaId: string | null;
-  visited: Set<string>;
-  onOpenZone: (zone: CVArea) => void;
-  onToggleHowTo: () => void;
-  onToggleHud: () => void;
-  onMoveStart: (direction: Direction) => void;
-  onMoveEnd: (direction: Direction) => void;
+  open: boolean;
+  sections: readonly CVArea[];
+  companies: readonly CVArea[];
+  activeId: string | null;
+  visited: readonly string[];
+  /** False without a 3D view: only the menu is left. */
+  hasScene: boolean;
+  overview: boolean;
+  onOpenArea(id: string): void;
+  onToggleHowTo(): void;
+  onToggleOpen(): void;
+  onToggleView(): void;
+  onArrowDown(code: string): void;
+  onArrowUp(code: string): void;
 }
 
-function DirectionButton({
-  label,
-  direction,
-  onMoveStart,
-  onMoveEnd
-}: {
-  label: string;
-  direction: Direction;
-  onMoveStart: (direction: Direction) => void;
-  onMoveEnd: (direction: Direction) => void;
-}) {
-  return e(
-    'button',
-    {
-      type: 'button',
-      className: 'dpad-btn',
-      onPointerDown: () => onMoveStart(direction),
-      onPointerUp: () => onMoveEnd(direction),
-      onPointerLeave: () => onMoveEnd(direction)
-    },
-    label
+function AreaList({
+  title,
+  areas,
+  activeId,
+  visited,
+  onOpenArea
+}: { title: string; areas: readonly CVArea[] } & Pick<HudProps, 'activeId' | 'visited' | 'onOpenArea'>) {
+  return (
+    <div className="area-list">
+      <p className="area-list-title">{title}</p>
+      <div className="location-strip">
+        {areas.map((area) => (
+          <button
+            key={area.id}
+            type="button"
+            className={`chip ${visited.includes(area.id) ? 'visited' : ''} ${activeId === area.id ? 'active' : ''}`}
+            onClick={() => onOpenArea(area.id)}
+          >
+            {area.label}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
-export default function Hud({
-  heroCopy,
-  legend,
-  hoveredLabel,
-  showHowTo,
-  compactHudOpen,
-  quickVisitZones,
-  workVisitZones,
-  activeAreaId,
-  visited,
-  onOpenZone,
-  onToggleHowTo,
-  onToggleHud,
-  onMoveStart,
-  onMoveEnd
-}: HudProps) {
-  return e(
-    React.Fragment,
-    null,
-    e(
-      'div',
-      { className: 'left-stack' },
-      e(
-        'div',
-        { className: 'top-bar' },
-        e(
-          'div',
-          { className: 'hero-card' },
-          e('h1', null, heroCopy.title),
-          e('p', null, heroCopy.subtitle),
-          e('p', { style: { marginTop: 12, color: '#d4e8ff' } }, heroCopy.intro)
-        )
-      ),
-      e(
-        'div',
-        { className: 'legend-card' },
-        e('h3', null, 'Town guide'),
-        e(
-          'div',
-          { className: 'legend-list' },
-          legend.map((item) =>
-            e(
-              'div',
-              { className: 'legend-item', key: item.label },
-              e('span', { className: 'dot', style: { background: item.color } }),
-              e('span', null, item.label)
-            )
-          )
-        ),
-        e(
-          'div',
-          { style: { marginTop: 14, display: 'grid', gap: 12 } },
-          e(
-            'div',
-            { style: { display: 'grid', gap: 8 } },
-            e('p', { style: { fontSize: 12, color: '#c6d8f3', margin: 0 } }, 'CV Sections'),
-            e(
-              'div',
-              { className: 'location-strip' },
-              quickVisitZones.map((zone) =>
-                e(
-                  'button',
-                  {
-                    key: zone.id,
-                    type: 'button',
-                    className: `chip ${visited.has(zone.id) ? 'visited' : ''} ${activeAreaId === zone.id ? 'active' : ''}`,
-                    onClick: () => onOpenZone(zone)
-                  },
-                  zone.label
-                )
-              )
-            )
-          ),
-          e(
-            'div',
-            { style: { display: 'grid', gap: 8 } },
-            e('p', { style: { fontSize: 12, color: '#c6d8f3', margin: 0 } }, 'Work Experience'),
-            e(
-              'div',
-              { className: 'location-strip' },
-              workVisitZones.map((zone) =>
-                e(
-                  'button',
-                  {
-                    key: zone.id,
-                    type: 'button',
-                    className: `chip ${visited.has(zone.id) ? 'visited' : ''} ${activeAreaId === zone.id ? 'active' : ''}`,
-                    onClick: () => onOpenZone(zone)
-                  },
-                  zone.label
-                )
-              )
-            )
-          )
-        )
-      )
-    ),
-    e(
-      'button',
-      {
-        type: 'button',
-        className: 'hud-toggle',
-        onClick: onToggleHud,
-        'aria-label': compactHudOpen ? 'Hide HUD cards' : 'Show HUD cards',
-        'aria-pressed': compactHudOpen
-      },
-      compactHudOpen ? 'Hide UI' : 'Show UI'
-    ),
-    e(
-      'div',
-      { className: 'right-rail' },
-      showHowTo &&
-        e(
-          'div',
-          { className: 'help-card help-card-right' },
-          e('h3', null, 'How to explore'),
-          e('p', null, heroCopy.hint),
-          e('p', { style: { marginTop: 10 } }, heroCopy.footer)
-        ),
-      e(
-        'div',
-        { className: 'dpad' },
-        e(
-          'div',
-          { className: 'dpad-header' },
-          e('div', { className: 'dpad-title' }, 'Move'),
-          e(
-            'button',
-            {
-              type: 'button',
-              className: 'help-toggle',
-              onClick: onToggleHowTo,
-              'aria-label': 'Toggle how to explore',
-              'aria-pressed': showHowTo
-            },
-            '?'
-          )
-        ),
-        e(
-          'div',
-          { className: 'dpad-grid' },
-          e('span', { className: 'dpad-spacer' }),
-          e(DirectionButton, { label: '▲', direction: 'up', onMoveStart, onMoveEnd }),
-          e('span', { className: 'dpad-spacer' }),
-          e(DirectionButton, { label: '◀', direction: 'left', onMoveStart, onMoveEnd }),
-          e(DirectionButton, { label: '▼', direction: 'down', onMoveStart, onMoveEnd }),
-          e(DirectionButton, { label: '▶', direction: 'right', onMoveStart, onMoveEnd })
-        )
-      )
-    )
+export default function Hud(props: HudProps) {
+  const { heroCopy, legend, showHowTo, open, sections, companies, hasScene, overview } = props;
+  const list = { activeId: props.activeId, visited: props.visited, onOpenArea: props.onOpenArea };
+  return (
+    <>
+      <div className="left-stack">
+        <div className="card hero-card">
+          <h1>{heroCopy.title}</h1>
+          <p className="hero-role">{heroCopy.subtitle}</p>
+          <p>{heroCopy.intro}</p>
+        </div>
+        <nav className="card legend-card" aria-label="CV sections">
+          <h3>Village guide</h3>
+          <div className="legend-list">
+            {legend.map((item) => (
+              <div className="legend-item" key={item.label}>
+                <span className="dot" style={{ background: item.color }} />
+                <span>{item.label}</span>
+              </div>
+            ))}
+          </div>
+          <AreaList title="CV Sections" areas={sections} {...list} />
+          <AreaList title="Work Experience" areas={companies} {...list} />
+        </nav>
+      </div>
+      {hasScene && (
+        <div className="top-actions">
+          <button type="button" className="pill" onClick={props.onToggleView}>
+            {overview ? 'Follow' : 'Village view'}
+          </button>
+          <button
+            type="button"
+            className="pill"
+            onClick={props.onToggleOpen}
+            aria-label={open ? 'Hide HUD cards' : 'Show HUD cards'}
+            aria-pressed={open}
+          >
+            {open ? 'Hide UI' : 'Show UI'}
+          </button>
+        </div>
+      )}
+      {hasScene && (
+        <div className="right-rail">
+          {showHowTo && (
+            <div className="card help-card">
+              <h3>How to explore</h3>
+              <p>{heroCopy.hint}</p>
+              <p>{heroCopy.footer}</p>
+            </div>
+          )}
+          <div className="card dpad">
+            <div className="dpad-header">
+              <span className="dpad-title">Move</span>
+              <button
+                type="button"
+                className="help-toggle"
+                onClick={props.onToggleHowTo}
+                aria-label="Toggle how to explore"
+                aria-pressed={showHowTo}
+              >
+                ?
+              </button>
+            </div>
+            <div className="dpad-grid">
+              {ARROWS.map(({ code, label, name }) => (
+                <button
+                  key={code}
+                  type="button"
+                  className={`dpad-btn ${code}`}
+                  aria-label={name}
+                  onPointerDown={() => props.onArrowDown(code)}
+                  onPointerUp={() => props.onArrowUp(code)}
+                  onPointerLeave={() => props.onArrowUp(code)}
+                  onPointerCancel={() => props.onArrowUp(code)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
