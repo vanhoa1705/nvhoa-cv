@@ -1,60 +1,47 @@
-# Mini Town CV
+# Village CV
 
-A desktop-first CV website built with **Next.js**, **React**, **TypeScript**, and **Three.js-inspired pixel town UI**.
+A desktop-first CV website: an old Vietnamese village in 3D, where every landmark holds a chapter of the CV.
 
 ## What it does
 
-- Renders a small pixel town inspired by the reference map.
-- Lets users move a cute character with mouse clicks and arrow keys.
-- Opens CV popups when the character reaches a house.
-- Shows work experience as a company district with multiple projects.
-- Shows a mobile unsupported message on small screens.
+- Opens on a view of the whole village, then follows a small figure in áo dài and turban.
+- Walk by clicking a landmark or the ground, or with WASD / the arrow keys. Drag to look around, scroll to zoom.
+- Each CV section has its own building: communal house (Summary), village school (Education), smithy and carpentry (Skills), messenger post (Contact), and one tower per company.
+- The menu opens every section at once, without walking, even while the village is still loading.
+- Without WebGL2 the menu and popups still show the full CV. Small screens see a "Mobile not supported" message.
+
+Every shape and texture is generated in code; there are no image or model files.
 
 ## Tech Stack
 
-- Next.js 14
-- React 18
-- TypeScript
-- Three.js
+Next.js 14, React 18, TypeScript, Three.js, Vitest.
 
 ## Getting Started
 
-Install dependencies:
-
 ```bash
 npm install
+npm run dev      # development server
+npm test         # unit tests: layout, path finding, shapes, popup flow
+npm run build    # production build
+npm run start    # production server
 ```
 
-Run the dev server:
+## Changing the CV
 
-```bash
-npm run dev
-```
+- `src/cv-data.json`: all CV text.
+- `src/village/layout.ts`: where landmarks, roads, water and fences stand.
 
-Build for production:
+To add a company:
 
-```bash
-npm run build
-```
+1. Add it to `companies` in `src/cv-data.json`.
+2. Add a site with the same `id` to `SITES` in `src/village/layout.ts`, and a road to its door in `ROADS`.
+3. Add its tower (floors and colour) to `LANDMARKS` in `src/village/landmarks.ts`.
+4. Keep trees away from it in `KEEP_OPEN` in `src/village/scatter.ts`.
 
-Start the production server:
+`npm test` fails when a company has no landmark, or when its door cannot be reached on foot.
 
-```bash
-npm run start
-```
+## Performance
 
-## Configuring the CV content
+The **Graphics** button switches between High, Medium and Low. Until someone chooses, the scene lowers the level by itself when the frame rate stays under 40.
 
-Most CV content is editable from:
-
-- `src/cv-data.json` — hero copy, locations, companies, skills, contact info, and project content
-- `src/town-map-layout.ts` — sign positions, anchors, and zone boxes on the map
-
-If you want to add a new company or update existing sections, edit `src/cv-data.json` first, then adjust the matching map positions if needed.
-
-## Notes
-
-- The experience is optimized for desktop screens.
-- Mobile users will see a “Mobile not supported” message.
-- Keep the map layout and sign anchors in sync when you update positions.
-
+Open the page with `?bench` to measure all levels; the result is one `BENCH` line in the browser console.

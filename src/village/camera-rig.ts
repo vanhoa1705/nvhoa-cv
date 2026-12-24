@@ -1,0 +1,161 @@
+/** Moves the camera: overview first, then behind the visitor. The visitor can turn and zoom at any time. */
+import { MathUtils, Vector3 } from 'three';
+import type { PerspectiveCamera } from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import type { Vec2 } from './layout';
+
+type Mode = 'overview' | 'follow';
+
+interface Flight {
+  progress: number;
+  duration: number;
+  position: Vector3;
+  target: Vector3;
+}
+
+/** Aims west of the middle, so that the menu on the left does not cover the village. */
+const OVERVIEW = { target: new Vector3(-6, 3, 0), offset: new Vector3(0, 49, 86), farthest: 130 };
+const FOLLOW = { eyeHeight: 1.4, offset: new Vector3(3, 11.1, 17), farthest: 60 };
+/** The overview is framed for this shape of window; narrower ones step back. */
+const FRAMED_ASPECT = 1.6;
+const INTRO_HOLD = 2.5;
+const FLIGHT_SECONDS = 2;
+const SHORT_FLIGHT_SECONDS = 0.6;
+const SKIP_EVENTS = ['pointerdown', 'wheel'] as const;
+
+/** Turns keyboard input so that "up" always leads away from the camera. */
+export function rotateInput(input: Vec2, yaw: number): Vec2 {
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  return { x: input.x * cos + input.z * sin, z: input.z * cos - input.x * sin };
+}
+
+export class CameraRig {
+  private readonly controls: OrbitControls;
+  private readonly walker = new Vector3();
+  private mode: Mode = 'overview';
+  private flight: Flight | null = null;
+  /** Seconds left of the opening view; null once the opening is over. */
+  private hold: number | null = null;
+
+  constructor(
+    private readonly camera: PerspectiveCamera,
+    private readonly dom: HTMLElement,
+    private readonly reducedMotion: boolean
+  ) {
+    this.controls = new OrbitControls(camera, dom);
+    this.controls.enablePan = false;
+    this.controls.enableDamping = true;
+    this.controls.minDistance = 7;
+    this.controls.maxPolarAngle = 1.4;
+    for (const type of SKIP_EVENTS) dom.addEventListener(type, this.skipIntro, { passive: true });
+    dom.ownerDocument.addEventListener('keydown', this.skipIntro);
+    this.land();
+  }
+
+  /** Direction from the target to the camera, around Y; 0 means the camera stands south and looks north. */
+  get yaw(): number {
+    const { position } = this.camera;
+    const { target } = this.controls;
+    return Math.atan2(position.x - target.x, position.z - target.z);
+  }
+
+  /** True while the opening plays. */
+  get inIntro(): boolean {
+    return this.hold !== null;
+  }
+
+  set enabled(enabled: boolean) {
+    this.controls.enabled = enabled;
+  }
+
+  playIntro(): void {
+    this.fly('overview', 0);
+    this.hold = this.reducedMotion ? 0 : INTRO_HOLD;
+  }
+
+  showOverview(): void {
+    this.hold = null;
+    this.fly('overview', FLIGHT_SECONDS);
+  }
+
+  follow(): void {
+    this.hold = null;
+    this.fly('follow', FLIGHT_SECONDS);
+  }
+
+  update(dt: number, target: Vec2): void {
+    const dx = target.x - this.walker.x;
+    const dz = target.z - this.walker.z;
+    this.walker.set(target.x, FOLLOW.eyeHeight, target.z);
+    if (this.hold !== null && !(this.flight && this.mode === 'follow')) {
+      this.hold -= dt;
+      if (this.hold <= 0) this.fly('follow', FLIGHT_SECONDS);
+    }
+    if (this.flight) {
+      this.advance(this.flight, dt);
+      return;
+    }
+    if (this.mode === 'follow') {
+      this.controls.target.x += dx;
+      this.controls.target.z += dz;
+      this.camera.position.x += dx;
+      this.camera.position.z += dz;
+    }
+    this.controls.update();
+  }
+
+  dispose(): void {
+    for (const type of SKIP_EVENTS) this.dom.removeEventListener(type, this.skipIntro);
+    this.dom.ownerDocument.removeEventListener('keydown', this.skipIntro);
+    this.controls.dispose();
+  }
+
+  private readonly skipIntro = (): void => {
+    if (this.hold === null) return;
+    this.hold = null;
+    this.fly('follow', SHORT_FLIGHT_SECONDS);
+  };
+
+  private fly(mode: Mode, seconds: number): void {
+    this.mode = mode;
+    this.flight = {
+      progress: 0,
+      duration: this.reducedMotion ? 0 : seconds,
+      position: this.camera.position.clone(),
+      target: this.controls.target.clone()
+    };
+  }
+
+  private destination(): { position: Vector3; target: Vector3 } {
+    if (this.mode === 'follow') {
+      return { target: this.walker.clone(), position: this.walker.clone().add(FOLLOW.offset) };
+    }
+    const distance = Math.max(1, FRAMED_ASPECT / this.camera.aspect);
+    const position = OVERVIEW.target.clone().addScaledVector(OVERVIEW.offset, distance);
+    return { target: OVERVIEW.target.clone(), position };
+  }
+
+  private advance(flight: Flight, dt: number): void {
+    flight.progress = flight.duration > 0 ? Math.min(1, flight.progress + dt / flight.duration) : 1;
+    if (flight.progress === 1) {
+      this.land();
+      return;
+    }
+    const { position, target } = this.destination();
+    const t = MathUtils.smootherstep(flight.progress, 0, 1);
+    this.camera.position.lerpVectors(flight.position, position, t);
+    this.controls.target.lerpVectors(flight.target, target, t);
+    this.camera.lookAt(this.controls.target);
+  }
+
+  private land(): void {
+    const { position, target } = this.destination();
+    this.flight = null;
+    if (this.mode === 'follow') this.hold = null;
+    this.camera.position.copy(position);
+    this.controls.target.copy(target);
+    this.controls.maxDistance = this.mode === 'follow' ? FOLLOW.farthest : Math.max(OVERVIEW.farthest, position.distanceTo(target));
+    this.controls.update();
+  }
+}
