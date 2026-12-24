@@ -9,10 +9,10 @@ export interface Walker {
   moving: boolean;
 }
 
-export const WALK_SPEED = 4.2;
+export const WALK_SPEED = 5.5;
 const TURN_SPEED = 12;
 /** A longer frame (hidden tab, slow machine) must not carry the walker through a wall. */
-const LONGEST_STEP = 0.05;
+const LONGEST_STEP = 0.045;
 
 function turnTowards(walker: Walker, dx: number, dz: number, dt: number): void {
   const wanted = Math.atan2(dx, dz);

@@ -16,7 +16,7 @@ const SCALE = 1.12;
 /** Roads lie up to this high, so feet never sink into them. */
 const FLOOR = 0.1;
 /** Leg swing per metre walked. */
-const STRIDE = 2.6;
+const STRIDE = 2.2;
 
 function tunic(): BufferGeometry[] {
   const robe = lathe([[0.46, 0.32], [0.4, 0.6], [0.29, 0.95], [0.26, 1.12], [0.12, 1.2]], 22).scale(1, 1, 0.82);
