@@ -6,7 +6,7 @@ import {
 import type { Structure } from './builder';
 import { hall, hut, tower } from './buildings';
 import { ball, lathe, paint } from './geometry';
-import { CANAL, FENCES, GATE, HUTS, SITES, WELL, siteById } from './layout';
+import { CANAL, FENCES, GATE, HUTS, SITES, WELL, bridgeHeight, siteById } from './layout';
 import { pick, randomFrom } from './random';
 
 const SIDES = [-1, 1] as const;
@@ -19,7 +19,8 @@ function communalHouse(b: Builder): void {
   for (const side of SIDES) {
     b.lantern(side * 3.3, 2.6, 3.35);
     const urn = lathe([[0.3, 0], [0.42, 0.1], [0.3, 0.3], [0.5, 0.7], [0.52, 0.85], [0.44, 0.9]], 18, '#6f8f86');
-    b.add(urn.translate(side * 2.4, 0, 5.3));
+    const sand = paint(new CircleGeometry(0.48, 18), '#b9a27a').rotateX(-Math.PI / 2);
+    b.add(urn.translate(side * 2.4, 0, 5.3), sand.translate(side * 2.4, 0.8, 5.3));
     for (const z of [9, 11.5]) {
       b.box(0.5, 1.1, 0.5, STONE, side * 6.6, 0, z);
       b.add(ball(0.26, PALE_STONE).translate(side * 6.6, 1.35, z));
@@ -137,13 +138,10 @@ function gate(b: Builder): void {
   b.ridgeDragons(6.4, 2.5);
 }
 
-/** Height of the arched bridge deck, measured from the middle of the canal. */
-const deckHeight = (z: number) => 0.95 * Math.cos((z / 3.5) * 1.45);
-
 function bridge(b: Builder): void {
   for (let i = -7; i <= 7; i++) {
     const z = i * 0.5;
-    const y = deckHeight(z);
+    const y = bridgeHeight({ x: 0, z: CANAL.z + z }) - 0.24;
     b.box(CANAL.bridgeHalfWidth * 2 + 0.1, 0.24, 0.5, STONE_BLOCKS[i % 2 ? 0 : 1], 0, y, z);
     if (i % 2 === 0) continue;
     for (const side of SIDES) {

@@ -46,6 +46,11 @@ describe('scatterVillage', () => {
     expect(wrong.slice(0, 3)).toEqual([]);
   });
 
+  it('never puts pebbles in the middle of a road', () => {
+    const wrong = scatter.pebbles.filter((p) => roadPoints.some(({ p: q, reach }) => distance(p, q) < reach - 0.2));
+    expect(wrong.slice(0, 3)).toEqual([]);
+  });
+
   it('leaves every door reachable once trees block the way', () => {
     const grid = new NavGrid([...STATIC_OBSTACLES, ...plantObstacles(scatter)]);
     for (const site of SITES) {

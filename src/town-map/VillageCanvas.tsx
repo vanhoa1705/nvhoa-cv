@@ -18,9 +18,10 @@ export default function VillageCanvas() {
     VillageScene.create(
       canvas,
       {
-        onSiteClick: ignore,
+        onSiteClick: (id) => scene?.walkTo(id),
         onHover: ignore,
-        onArrive: ignore,
+        onArrive: (id) => console.log(`arrive ${id}`),
+        onLeave: (id) => console.log(`leave ${id}`),
         onProgress: (done, total) => console.log(`village ${done}/${total}`),
         onContextLost: ignore,
         onFrame: ignore
@@ -29,6 +30,7 @@ export default function VillageCanvas() {
     ).then(
       (created) => {
         scene = created;
+        Object.assign(window, { village: created });
         resize();
         observer.observe(parent);
       },

@@ -211,7 +211,7 @@ export function createMaterials(): VillageMaterials {
   const materials = {
     leaf: leaves(leafCluster(rand, 0.46, 0.13, 8), 0.62),
     shrubLeaf: leaves(leafCluster(rand, 0.47, 0.105, 9), 0.45),
-    bambooLeaf: leaves(bambooSpray(rand), 0.45),
+    bambooLeaf: leaves(bambooSpray(rand), 0.75),
     blossom: leaves(leafCluster(rand, 0.44, 0.1, 6), 0.8, '#8a8272'),
     bark: new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
     solid: new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }),

@@ -187,7 +187,9 @@ function pebbles(rand: Random): Placement[] {
       stones.push(stone(x + rand(-0.2, 0.2), CANAL.z + side * (CANAL.halfWidth + 0.05) + rand(-0.15, 0.15), 0.3, 0.5));
     }
   }
-  return stones;
+  const onRoad = (p: Vec2) =>
+    ROAD_LINES.some(({ road, line }) => line.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < road.width / 2 - 0.1));
+  return stones.filter((p) => !onRoad(p));
 }
 
 export function scatterVillage(): Scatter {

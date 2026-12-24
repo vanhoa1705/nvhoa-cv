@@ -6,7 +6,6 @@ const BODY_RADIUS = 0.35;
 const OFF_ROAD_COST = 2.2;
 const COLUMNS = Math.round((BOUNDS.maxX - BOUNDS.minX) / CELL);
 const ROWS = Math.round((BOUNDS.maxZ - BOUNDS.minZ) / CELL);
-const LINE_STEP = 0.1;
 
 const NEIGHBOURS = [
   [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]
@@ -34,6 +33,16 @@ function onRoad(p: Vec2): boolean {
   return ROADS.some((road) =>
     road.points.some((b, i) => i > 0 && distanceToSegment(p, road.points[i - 1], b) < road.width / 2)
   );
+}
+
+/** Where a move from `from` to `to` crosses cell borders, as shares of the way (0 to 1). */
+function gridCrossings(from: number, to: number, origin: number): number[] {
+  const first = Math.ceil((Math.min(from, to) - origin) / CELL);
+  const last = Math.floor((Math.max(from, to) - origin) / CELL);
+  const crossings: number[] = [];
+  if (from === to) return crossings;
+  for (let line = first; line <= last; line++) crossings.push((origin + line * CELL - from) / (to - from));
+  return crossings;
 }
 
 /** Smallest-first queue of cells. */
@@ -189,16 +198,20 @@ export class NavGrid {
     return result;
   }
 
+  /** Exact price of a straight line: visits every cell it crosses, however briefly. */
   private lineCost(a: Vec2, b: Vec2): number {
-    const length = Math.hypot(b.x - a.x, b.z - a.z);
-    const steps = Math.max(1, Math.ceil(length / LINE_STEP));
+    const cuts = [0, 1, ...gridCrossings(a.x, b.x, BOUNDS.minX), ...gridCrossings(a.z, b.z, BOUNDS.minZ)];
+    cuts.sort((p, q) => p - q);
     let total = 0;
-    for (let i = 0; i <= steps; i++) {
-      const cell = this.cellAt({ x: a.x + ((b.x - a.x) * i) / steps, z: a.z + ((b.z - a.z) * i) / steps });
+    for (let i = 1; i < cuts.length; i++) {
+      const share = cuts[i] - cuts[i - 1];
+      if (share < 1e-9) continue;
+      const t = (cuts[i] + cuts[i - 1]) / 2;
+      const cell = this.cellAt({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
       if (cell < 0 || !this.open[cell]) return Infinity;
-      total += this.price[cell];
+      total += share * this.price[cell];
     }
-    return (total / (steps + 1)) * length;
+    return total * Math.hypot(b.x - a.x, b.z - a.z);
   }
 
   private cellAt(p: Vec2): number {

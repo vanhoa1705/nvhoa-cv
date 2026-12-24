@@ -52,7 +52,7 @@ export const SITES: readonly Site[] = [
   site('summary', [0, -3], [0, 0], { doorDistance: 5.4, halfWidth: 6.4, halfDepth: 3.6, labelHeight: 8 }),
   site('education', [-23, 9], [-10, 9.6], { doorDistance: 8.6, halfWidth: 4.9, halfDepth: 3.1, labelHeight: 6.6 }),
   site('skills', [23, 9], [10, 9.6], { doorDistance: 8, halfWidth: 4.6, halfDepth: 3.1, labelHeight: 6.6 }),
-  site('contact', [10.5, 26], [2, 26], { doorDistance: 3.6, halfWidth: 2.3, halfDepth: 2.3, labelHeight: 7 }),
+  site('contact', [10.5, 26], [2, 26], { doorDistance: 4.6, halfWidth: 2.3, halfDepth: 2.3, labelHeight: 7 }),
   site('unibiz', [-26, -21], [-26, 0], { ...TOWER, labelHeight: 15 }),
   site('goldeneye', [-11, -24], [-11, 0], { ...TOWER, labelHeight: 15 }),
   site('flynk', [8, -25], [8, 0], { ...TOWER, labelHeight: 17.5 }),
@@ -119,6 +119,15 @@ export const YARD = { x: 0, z: 6, width: 15, depth: 11 };
 /** Half-moon pond: the straight side faces the yard. */
 export const POND = { x: 0, z: 14.2, radius: 6.1 };
 export const CANAL = { z: 39.5, halfWidth: 2.5, bridgeHalfWidth: 1.65 };
+const BRIDGE_HALF_LENGTH = 3.75;
+
+/** Height of the arched bridge deck above the ground; 0 beside the bridge. */
+export function bridgeHeight({ x, z }: Vec2): number {
+  const along = z - CANAL.z;
+  if (Math.abs(x) > CANAL.bridgeHalfWidth || Math.abs(along) > BRIDGE_HALF_LENGTH) return 0;
+  return 0.24 + 0.91 * Math.cos((along / 3.5) * 1.45);
+}
+
 /** Bamboo fences, each running east to west. */
 export const FENCES = [
   { fromX: -29, toX: -17, z: 15.5 },
