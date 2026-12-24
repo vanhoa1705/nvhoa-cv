@@ -1,6 +1,7 @@
 /** Repeated shapes, drawn per square of land so that only squares in view, at the detail they need, cost anything. */
 import { Color, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import type { BufferGeometry, Material, Object3D } from 'three';
+import { mergeSolid } from './geometry';
 import type { Placement } from './scatter';
 
 export type Detail = 'near' | 'far' | 'hidden';
@@ -51,6 +52,15 @@ function instancedMesh(
   return mesh;
 }
 
+/** Joins one-off shapes per square, so that a whole square costs a single draw. */
+export function solidChunks(solids: readonly BufferGeometry[], cell: number): BufferGeometry[] {
+  const firstCorner = (g: BufferGeometry) => {
+    const p = g.getAttribute('position');
+    return { x: p.getX(0), z: p.getZ(0) };
+  };
+  return [...bySquare(solids, cell, firstCorner).values()].map(mergeSolid);
+}
+
 /** Shapes that always show at full detail, such as roof tiles. */
 export function instancedChunks(
   geometry: BufferGeometry,
@@ -65,7 +75,7 @@ export function instancedChunks(
   );
 }
 
-function placementInstance({ x, z, scale, turn, tint }: Placement): Instance {
+export function placementInstance({ x, z, scale, turn, tint }: Placement): Instance {
   const matrix = new Matrix4().compose(
     new Vector3(x, 0, z),
     new Quaternion().setFromAxisAngle(UP, turn),

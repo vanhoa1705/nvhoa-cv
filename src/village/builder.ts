@@ -3,9 +3,9 @@
  * space: solid parts to be merged into few draws, and roof tiles as instances.
  */
 import { BufferGeometry, Float32BufferAttribute, Matrix4, Vector3 } from 'three';
-import { ball, block, lathe, limb, paint } from './geometry';
+import { ball, block, lathe, limb, mergeSolid, paint } from './geometry';
 import type { BlockStyle, Point } from './geometry';
-import { pick } from './random';
+import { pick, randomFrom } from './random';
 import type { Random } from './random';
 
 export interface TileInstance {
@@ -279,4 +279,15 @@ function underlay(surface: (x: number, t: number) => Vector3, across: (t: number
   g.setAttribute('position', new Float32BufferAttribute(position, 3));
   g.computeVertexNormals();
   return paint(g, color);
+}
+
+/** Loose straw filling one roof cell of 1 x 1; instances scale and tint it. */
+export function thatchBundle(): BufferGeometry {
+  const rand = randomFrom(3);
+  const tones = ['#ffffff', '#d9d0bd', '#efe6d2'];
+  return mergeSolid(
+    Array.from({ length: 7 }, (_, i) =>
+      block(0.2, 0.07, rand(0.95, 1.25), tones[i % 3], [-0.45 + i * 0.15, rand(0, 0.03), 0.5], { ry: rand(-0.12, 0.12) })
+    )
+  );
 }
