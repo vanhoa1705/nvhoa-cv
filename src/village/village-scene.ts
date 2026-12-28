@@ -7,6 +7,7 @@ import { CameraRig, rotateInput } from './camera-rig';
 import { Character } from './character';
 import { SITES, STATIC_OBSTACLES, bridgeHeight } from './layout';
 import type { Vec2 } from './layout';
+import type { Walker } from './movement';
 import { NavGrid } from './navigation';
 import { Picker } from './picker';
 import { QUALITY, QualityGovernor } from './quality';
@@ -105,6 +106,11 @@ export class VillageScene {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+  }
+
+  /** Where the visitor is and the way ahead of them; changes in every frame. */
+  get walker(): Readonly<Walker> | null {
+    return this.visitor?.walker ?? null;
   }
 
   /** Uses this level from now on; a `locked` one is never lowered automatically. */
