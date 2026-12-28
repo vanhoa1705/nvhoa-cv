@@ -2,7 +2,7 @@
 import { BoxGeometry, Mesh, Plane, Raycaster, Vector2, Vector3 } from 'three';
 import type { PerspectiveCamera } from 'three';
 import { SITES } from './layout';
-import type { Vec2 } from './layout';
+import type { Site, Vec2 } from './layout';
 
 export interface PickerEvents {
   onSite(id: string): void;
@@ -12,6 +12,16 @@ export interface PickerEvents {
 
 /** A pointer that travels further than this turns the camera instead of clicking. */
 const DRAG_PIXELS = 5;
+
+/** Roofs reach this far beyond the walls. */
+const EAVES = 1.3;
+
+/** The box around a landmark that reacts to the pointer: walls and roof. */
+export const hitSize = (site: Site) => ({
+  width: (site.halfWidth + EAVES) * 2,
+  height: site.labelHeight,
+  depth: (site.halfDepth + EAVES) * 2
+});
 
 export class Picker {
   private readonly raycaster = new Raycaster();
@@ -28,7 +38,8 @@ export class Picker {
   ) {
     // Plain boxes instead of the real shapes: testing a ray against every roof tile would take longer than a frame.
     this.boxes = SITES.map((site) => {
-      const box = new Mesh(new BoxGeometry(site.halfWidth * 2, site.labelHeight, site.halfDepth * 2));
+      const { width, height, depth } = hitSize(site);
+      const box = new Mesh(new BoxGeometry(width, height, depth));
       box.name = site.id;
       box.position.set(site.x, site.labelHeight / 2, site.z);
       box.rotation.y = site.facing;

@@ -145,6 +145,25 @@ export function toVillage(place: Pick<Site, 'x' | 'z' | 'facing'>, x: number, z:
   return { x: place.x + x * cos + z * sin, z: place.z - x * sin + z * cos };
 }
 
+/** Front steps that stand out from the walls. */
+const STEPS = { halfWidth: 1.1, depth: 1 };
+const WITH_STEPS: readonly string[] = ['summary', 'education', 'skills'];
+
+/** Metres from a point to the walls or front steps of a landmark; 0 inside. */
+export function gapToSite(place: Site, p: Vec2): number {
+  const cos = Math.cos(place.facing);
+  const sin = Math.sin(place.facing);
+  const dx = p.x - place.x;
+  const dz = p.z - place.z;
+  const x = Math.abs(dx * cos - dz * sin);
+  const z = dx * sin + dz * cos;
+  const gap = (halfWidth: number, back: number, front: number) =>
+    Math.hypot(Math.max(0, x - halfWidth), Math.max(0, z - front, back - z));
+  const walls = gap(place.halfWidth, -place.halfDepth, place.halfDepth);
+  if (!WITH_STEPS.includes(place.id)) return walls;
+  return Math.min(walls, gap(STEPS.halfWidth, 0, place.halfDepth + STEPS.depth));
+}
+
 export function doorOf(place: Site): Vec2 {
   return toVillage(place, 0, place.doorDistance);
 }
@@ -176,7 +195,7 @@ function furniture(): Obstacle[] {
   return [
     ...sides.map((k) => circle(toVillage(summary, k * 2.4, 5.3), 0.55)),
     ...sides.flatMap((k) => [9, 11.5].map((z) => circle(toVillage(summary, k * 6.6, z), 0.4))),
-    ...[summary, education, skills].map((s) => beside(s, 0, s.halfDepth + 0.5, 1.1, 0.5)),
+    ...WITH_STEPS.map(siteById).map((s) => beside(s, 0, s.halfDepth + STEPS.depth / 2, STEPS.halfWidth, STEPS.depth / 2)),
     ...sides.map((k) => beside(education, k * 1.7, 5.95, 0.9, 1.6)),
     ...sides.map((k) => beside(education, k * 4.6, 4.6, 0.65, 0.45)),
     beside(skills, 3.4, 4.6, 0.95, 0.8),
