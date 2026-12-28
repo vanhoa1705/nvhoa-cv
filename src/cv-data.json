@@ -3,7 +3,7 @@
     "title": "Nguyen Van Hoa",
     "subtitle": "Frontend Engineer | ReactJS | Micro-Frontend Architecture",
     "intro": "Welcome to my village. Every landmark holds a chapter of my CV: walk up to one, or open any section straight from the menu.",
-    "hint": "Click a landmark or any spot on the ground to walk there, or use WASD / the arrow keys. Drag to look around and scroll to zoom. At a landmark, a popup offers the full CV section.",
+    "hint": "Click a landmark, its name on the small map, or any spot on the ground to walk there, or use WASD / the arrow keys. Drag to look around and scroll to zoom. At a landmark, a popup offers the full CV section.",
     "footer": "Best viewed on desktop. In a hurry? The menu opens every section at once, no walking needed."
   },
   "locations": [

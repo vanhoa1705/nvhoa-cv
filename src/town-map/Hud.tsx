@@ -1,4 +1,5 @@
 import type { CVArea, CVHeroCopy, CVLegendItem } from '../cv-types';
+import type { ReactNode } from 'react';
 import type { QualityLevel } from '../village/quality';
 
 const LEVEL_NAMES: Record<QualityLevel, string> = { high: 'High', medium: 'Medium', low: 'Low' };
@@ -14,6 +15,8 @@ interface HudProps {
   heroCopy: CVHeroCopy;
   legend: readonly CVLegendItem[];
   showHowTo: boolean;
+  /** The small map; the help card takes its place while it is open. */
+  map: ReactNode;
   open: boolean;
   sections: readonly CVArea[];
   companies: readonly CVArea[];
@@ -109,12 +112,14 @@ export default function Hud(props: HudProps) {
       )}
       {hasScene && (
         <div className="right-rail">
-          {showHowTo && (
+          {showHowTo ? (
             <div className="card help-card">
               <h3>How to explore</h3>
               <p>{heroCopy.hint}</p>
               <p>{heroCopy.footer}</p>
             </div>
+          ) : (
+            props.map
           )}
           <div className="card dpad">
             <div className="dpad-header">

@@ -6,6 +6,7 @@ import type { RefObject } from 'react';
 import type { CVArea, CVCompany } from './cv-types';
 import { companies, heroCopy, legend, locations } from './town-data';
 import Hud from './town-map/Hud';
+import Minimap from './town-map/Minimap';
 import Panel from './town-map/Panel';
 import { INITIAL_FLOW, areaFlow, joinScene } from './town-map/area-flow';
 import { useDialogFocus } from './town-map/use-dialog-focus';
@@ -230,6 +231,7 @@ export default function TownMapApp() {
             heroCopy={heroCopy}
             legend={legend}
             showHowTo={showHowTo}
+            map={scene && <Minimap scene={scene} areas={AREAS} onWalkTo={walkTo} />}
             open={hudOpen}
             sections={locations}
             companies={companies}

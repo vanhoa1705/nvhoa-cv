@@ -335,6 +335,96 @@ p {
   box-shadow: var(--shadow);
 }
 
+/* Small map */
+
+.minimap {
+  position: relative;
+  overflow: hidden;
+}
+
+.minimap svg {
+  display: block;
+  height: clamp(130px, calc(100vh - 300px), 270px);
+  background: #b9cf8c;
+}
+
+.map-paddy {
+  fill: #9cc065;
+}
+
+.map-paddy.ripe {
+  fill: #e2c65c;
+}
+
+.map-water {
+  fill: #7fb6c4;
+}
+
+.map-road {
+  fill: none;
+  stroke: #ecd9a8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.map-road.stone {
+  stroke: #ddd3c2;
+}
+
+.map-stone {
+  fill: #ddb793;
+}
+
+.map-house {
+  fill: #b59a72;
+  stroke: var(--ink);
+  stroke-width: 0.5;
+}
+
+.map-route-edge,
+.map-route {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.map-route {
+  stroke: var(--primary);
+  stroke-width: 1.4;
+}
+
+.map-visitor {
+  fill: var(--primary);
+  stroke: #ffffff;
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+}
+
+.map-spot {
+  position: absolute;
+  min-width: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  text-shadow: 0 0 2px var(--paper), 0 0 2px var(--paper), 0 0 3px var(--paper), 0 0 3px var(--paper);
+  transform: translate(-50%, -100%);
+}
+
+.map-spot:hover,
+.map-spot:focus-visible {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.map-spot:focus-visible {
+  outline-offset: -2px;
+}
+
 /* Popups */
 
 .modal-backdrop,
