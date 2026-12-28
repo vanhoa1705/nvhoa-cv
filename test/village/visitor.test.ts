@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SITES, SPAWN, STATIC_OBSTACLES, doorOf, siteById } from '../../src/village/layout';
+import { SITES, SPAWN, STATIC_OBSTACLES, doorOf, gapToSite, siteById, toVillage } from '../../src/village/layout';
 import { NavGrid } from '../../src/village/navigation';
 import { plantObstacles, scatterVillage } from '../../src/village/scatter';
 import { Visitor } from '../../src/village/visitor';
@@ -55,6 +55,62 @@ describe('Visitor', () => {
     expect(log).toEqual([]);
     run(1, { x: -1, z: 0 });
     expect(log).toEqual(['-contact']);
+  });
+
+  it.each(SITES)('arrives at $id by walking into its walls from any side', (site) => {
+    const missed: string[] = [];
+    let touched = 0;
+    // Start points all around the building, each heading straight for the nearest wall.
+    for (let angle = 0; angle < 360; angle += 10) {
+      const a = (angle * Math.PI) / 180;
+      const out = { x: Math.sin(a) * (site.halfWidth + 2.6), z: Math.cos(a) * (site.halfDepth + 2.6) };
+      const wall = {
+        x: Math.max(-site.halfWidth, Math.min(site.halfWidth, out.x)),
+        z: Math.max(-site.halfDepth, Math.min(site.halfDepth, out.z))
+      };
+      const start = toVillage(site, out.x, out.z);
+      const end = toVillage(site, wall.x, wall.z);
+      if (!grid.isWalkable(start)) continue;
+      const { log, visitor, run } = visit();
+      Object.assign(visitor.walker, start);
+      const length = distance(start, end);
+      run(2, { x: (end.x - start.x) / length, z: (end.z - start.z) / length });
+      // Something else, such as a tree or a bench, can stand in the way.
+      if (gapToSite(site, visitor.walker) > 0.9) continue;
+      touched++;
+      if (log[0] !== `+${site.id}`) missed.push(`${angle}°: ${log.join()}`);
+    }
+    expect(touched).toBeGreaterThan(10);
+    expect(missed).toEqual([]);
+  });
+
+  it.each(SITES)('arrives at $id by walking up to its front steps', (site) => {
+    const { log, visitor, run } = visit();
+    Object.assign(visitor.walker, toVillage(site, 0, site.doorDistance - 1.2));
+    run(2, { x: -Math.sin(site.facing), z: -Math.cos(site.facing) });
+    expect(log[0]).toBe(`+${site.id}`);
+  });
+
+  it('does not ask again while the visitor walks along the walls after arriving', () => {
+    const { log, visitor, run } = visit();
+    const relia = siteById('relia');
+    Object.assign(visitor.walker, toVillage(relia, relia.halfWidth + 2, 0));
+    run(1, { x: -1, z: 0 });
+    run(0.5, { x: 0, z: 1 });
+    run(0.5, { x: 0, z: -1 });
+    expect(log).toEqual(['+relia']);
+    run(1, { x: 1, z: 0 });
+    expect(log).toEqual(['+relia', '-relia']);
+  });
+
+  it('walks on to the door when a route brushes a wall', () => {
+    const { log, visitor, run } = visit();
+    const relia = siteById('relia');
+    Object.assign(visitor.walker, toVillage(relia, 0, -relia.halfDepth - 0.8));
+    visitor.walkTo('relia');
+    run(10);
+    expect(log.at(-1)).toBe('+relia');
+    expect(distance(visitor.walker, doorOf(relia))).toBeLessThan(0.8);
   });
 
   it('forgets the landmark when the keys take over', () => {
