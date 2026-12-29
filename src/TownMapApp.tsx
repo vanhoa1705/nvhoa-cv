@@ -32,6 +32,9 @@ const VillageCanvas = dynamic<VillageCanvasProps>(
   { ssr: false }
 );
 
+// Asked for before React has started, so that the download does not wait for it. Errors are handled above.
+if (typeof window !== 'undefined') import('./town-map/VillageCanvas').catch(() => {});
+
 const AREAS: readonly CVArea[] = [...locations, ...companies];
 const NO_SCENE = '3D view is not available on this device. You can still read every section from the menu.';
 /** Narrow windows, and phones held sideways. */

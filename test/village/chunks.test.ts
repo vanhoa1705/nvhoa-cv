@@ -1,6 +1,6 @@
 import { BoxGeometry, Group, InstancedMesh, MeshBasicMaterial, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { ChunkedField, chooseDetail } from '../../src/village/chunks';
+import { ChunkedField, chooseDetail, placementInstance } from '../../src/village/chunks';
 import type { Placement } from '../../src/village/scatter';
 
 describe('chooseDetail', () => {
@@ -32,7 +32,7 @@ describe('ChunkedField', () => {
   const far = new BoxGeometry();
   const material = new MeshBasicMaterial();
   const field = (parent: Group, farShape: BoxGeometry | null = far) =>
-    new ChunkedField(parent, { near, far: farShape, material, placements, cell: 16, castShadow: true });
+    new ChunkedField(parent, { near, far: farShape, material, instances: placements.map(placementInstance), cell: 16, castShadow: true });
   const shown = (parent: Group, shape: BoxGeometry) =>
     parent.children
       .filter((o): o is InstancedMesh => o instanceof InstancedMesh && o.visible && o.geometry === shape)
@@ -63,6 +63,13 @@ describe('ChunkedField', () => {
     plants.update(new Vector3(500, 5, 0), 38);
     plants.showForShadow(500);
     expect(shown(parent, near)).toBe(placements.length);
+  });
+
+  it('keeps the places of near and far shapes in memory only once', () => {
+    const parent = new Group();
+    field(parent);
+    const buffers = new Set(parent.children.map((o) => (o as InstancedMesh).instanceMatrix));
+    expect(buffers.size).toBe(parent.children.length / 2);
   });
 
   it('leaves nothing behind after dispose', () => {

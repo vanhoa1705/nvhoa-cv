@@ -238,17 +238,17 @@ export function buildSite(id: string): Structure {
   return out;
 }
 
-/** The whole village, everything in its place. */
-export function buildVillageStructures(): Structure {
-  const out = emptyStructure();
+/** The whole village, everything in its place, as pieces of work that add to `out`; run them in order. */
+export function structureSteps(out: Structure): (() => void)[] {
   const rand = randomFrom(20);
   const at = (matrix: Matrix4) => new Builder(out, matrix, rand);
-  for (const { id, x, z, facing } of SITES) buildLandmark(id, out, placed(x, z, facing));
-  for (const { x, z, facing } of HUTS) hut(at(placed(x, z, facing)));
-  gate(at(placed(GATE.x, GATE.z, 0)));
-  bridge(at(placed(0, CANAL.z, 0)));
-  well(at(placed(WELL.x, WELL.z, 0)));
-  fences(at(new Matrix4()));
-  animals(at(new Matrix4()));
-  return out;
+  return [
+    ...SITES.map(({ id, x, z, facing }) => () => buildLandmark(id, out, placed(x, z, facing))),
+    ...HUTS.map(({ x, z, facing }) => () => hut(at(placed(x, z, facing)))),
+    () => gate(at(placed(GATE.x, GATE.z, 0))),
+    () => bridge(at(placed(0, CANAL.z, 0))),
+    () => well(at(placed(WELL.x, WELL.z, 0))),
+    () => fences(at(new Matrix4())),
+    () => animals(at(new Matrix4()))
+  ];
 }

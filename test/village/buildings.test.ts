@@ -1,6 +1,7 @@
 import { Box3, Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { buildSite, buildVillageStructures } from '../../src/village/landmarks';
+import { emptyStructure } from '../../src/village/builder';
+import { buildSite, structureSteps } from '../../src/village/landmarks';
 import type { Structure } from '../../src/village/builder';
 import { SITES } from '../../src/village/layout';
 import { triangles } from './helpers';
@@ -17,6 +18,11 @@ function bounds(structure: Structure): Box3 {
   return box;
 }
 
+function buildVillageStructures() {
+  const out = emptyStructure();
+  for (const run of structureSteps(out)) run();
+  return out;
+}
 const village = buildVillageStructures();
 const solidTriangles = village.solids.reduce((sum, g) => sum + triangles(g), 0);
 

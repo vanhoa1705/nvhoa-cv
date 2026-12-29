@@ -29,10 +29,23 @@ function distanceToSegment(p: Vec2, a: Vec2, b: Vec2): number {
   return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t);
 }
 
-function onRoad(p: Vec2): boolean {
-  return ROADS.some((road) =>
-    road.points.some((b, i) => i > 0 && distanceToSegment(p, road.points[i - 1], b) < road.width / 2)
-  );
+const centerOf = (cell: number): Vec2 => ({
+  x: BOUNDS.minX + ((cell % COLUMNS) + 0.5) * CELL,
+  z: BOUNDS.minZ + (Math.floor(cell / COLUMNS) + 0.5) * CELL
+});
+
+/** Runs `visit` for every cell whose middle lies in the box. */
+function eachCell(minX: number, maxX: number, minZ: number, maxZ: number, visit: (cell: number, center: Vec2) => void): void {
+  const first = (value: number, origin: number) => Math.max(0, Math.floor((value - origin) / CELL));
+  const last = (value: number, origin: number, count: number) => Math.min(count - 1, Math.floor((value - origin) / CELL));
+  const lastColumn = last(maxX, BOUNDS.minX, COLUMNS);
+  const lastRow = last(maxZ, BOUNDS.minZ, ROWS);
+  for (let row = first(minZ, BOUNDS.minZ); row <= lastRow; row++) {
+    for (let column = first(minX, BOUNDS.minX); column <= lastColumn; column++) {
+      const cell = row * COLUMNS + column;
+      visit(cell, centerOf(cell));
+    }
+  }
 }
 
 /** Where a move from `from` to `to` crosses cell borders, as shares of the way (0 to 1). */
@@ -97,11 +110,24 @@ export class NavGrid {
   private readonly price = new Float32Array(COLUMNS * ROWS);
 
   constructor(obstacles: readonly Obstacle[]) {
-    const free = new Uint8Array(COLUMNS * ROWS);
-    for (let cell = 0; cell < free.length; cell++) {
-      const p = this.center(cell);
-      free[cell] = obstacles.some((o) => blocks(o, p)) ? 0 : 1;
-      this.price[cell] = onRoad(p) ? 1 : OFF_ROAD_COST;
+    const free = new Uint8Array(COLUMNS * ROWS).fill(1);
+    for (const o of obstacles) {
+      const reach = (o.kind === 'circle' ? o.radius : o.halfWidth + o.halfDepth) + 2 * BODY_RADIUS;
+      eachCell(o.x - reach, o.x + reach, o.z - reach, o.z + reach, (cell, center) => {
+        if (blocks(o, center)) free[cell] = 0;
+      });
+    }
+    this.price.fill(OFF_ROAD_COST);
+    for (const { points, width } of ROADS) {
+      const half = width / 2;
+      for (let i = 1; i < points.length; i++) {
+        const [a, b] = [points[i - 1], points[i]];
+        const [minX, maxX] = [Math.min(a.x, b.x) - half, Math.max(a.x, b.x) + half];
+        const [minZ, maxZ] = [Math.min(a.z, b.z) - half, Math.max(a.z, b.z) + half];
+        eachCell(minX, maxX, minZ, maxZ, (cell, center) => {
+          if (distanceToSegment(center, a, b) < half) this.price[cell] = 1;
+        });
+      }
     }
     const start = this.cellAt(SPAWN);
     const pending = free[start] ? [start] : [];
@@ -128,14 +154,14 @@ export class NavGrid {
     let bestDistance = Infinity;
     for (let cell = 0; cell < this.open.length; cell++) {
       if (!this.open[cell]) continue;
-      const c = this.center(cell);
+      const c = centerOf(cell);
       const d = (c.x - p.x) ** 2 + (c.z - p.z) ** 2;
       if (d < bestDistance) {
         bestDistance = d;
         best = cell;
       }
     }
-    return this.center(best);
+    return centerOf(best);
   }
 
   /** Way points after `from`, ending at `to` or at the closest place the visitor can stand. */
@@ -143,7 +169,7 @@ export class NavGrid {
     const start = this.nearestWalkable(from);
     const end = this.nearestWalkable(to);
     const cells = this.search(this.cellAt(start), this.cellAt(end));
-    const route = [start, ...cells.slice(1, -1).map((c) => this.center(c)), end];
+    const route = [start, ...cells.slice(1, -1).map((c) => centerOf(c)), end];
     return this.straighten(route).slice(1);
   }
 
@@ -152,7 +178,7 @@ export class NavGrid {
     const previous = new Int32Array(this.open.length).fill(-1);
     const closed = new Uint8Array(this.open.length);
     const queue = new Queue();
-    const target = this.center(goal);
+    const target = centerOf(goal);
     cost[start] = 0;
     queue.push(start, 0);
     while (queue.size > 0) {
@@ -170,7 +196,7 @@ export class NavGrid {
         if (total >= cost[next]) continue;
         cost[next] = total;
         previous[next] = cell;
-        const c = this.center(next);
+        const c = centerOf(next);
         queue.push(next, total + Math.hypot(c.x - target.x, c.z - target.z));
       }
     }
@@ -219,13 +245,6 @@ export class NavGrid {
     const row = Math.floor((p.z - BOUNDS.minZ) / CELL);
     if (!(column >= 0 && column < COLUMNS && row >= 0 && row < ROWS)) return -1;
     return row * COLUMNS + column;
-  }
-
-  private center(cell: number): Vec2 {
-    return {
-      x: BOUNDS.minX + ((cell % COLUMNS) + 0.5) * CELL,
-      z: BOUNDS.minZ + (Math.floor(cell / COLUMNS) + 0.5) * CELL
-    };
   }
 
   private neighbour(cell: number, dx: number, dz: number): number {

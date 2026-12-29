@@ -52,6 +52,21 @@ function instancedMesh(
   return mesh;
 }
 
+/** Another shape in the same places; both share one list of places. */
+function twin(mesh: InstancedMesh, geometry: BufferGeometry): InstancedMesh {
+  const other = new InstancedMesh(geometry, mesh.material, 0);
+  other.count = mesh.count;
+  other.instanceMatrix = mesh.instanceMatrix;
+  other.instanceColor = mesh.instanceColor;
+  other.castShadow = mesh.castShadow;
+  other.receiveShadow = mesh.receiveShadow;
+  other.matrixAutoUpdate = false;
+  other.computeBoundingSphere();
+  return other;
+}
+
+const position = ({ matrix }: Instance) => ({ x: matrix.elements[12], z: matrix.elements[14] });
+
 /** Joins one-off shapes per square, so that a whole square costs a single draw. */
 export function solidChunks(solids: readonly BufferGeometry[], cell: number): BufferGeometry[] {
   const firstCorner = (g: BufferGeometry) => {
@@ -69,7 +84,6 @@ export function instancedChunks(
   cell: number,
   castShadow: boolean
 ): InstancedMesh[] {
-  const position = (item: Instance) => ({ x: item.matrix.elements[12], z: item.matrix.elements[14] });
   return [...bySquare(instances, cell, position).values()].map((list) =>
     instancedMesh(geometry, material, list, castShadow)
   );
@@ -89,7 +103,7 @@ export interface FieldSpec {
   /** Lighter shape for the distance; without one, distant squares are hidden. */
   far: BufferGeometry | null;
   material: Material;
-  placements: readonly Placement[];
+  instances: readonly Instance[];
   cell: number;
   castShadow: boolean;
 }
@@ -107,17 +121,17 @@ export class ChunkedField {
 
   constructor(
     private readonly parent: Object3D,
-    { near, far, material, placements, cell, castShadow }: FieldSpec
+    { near, far, material, instances, cell, castShadow }: FieldSpec
   ) {
-    for (const [key, list] of bySquare(placements, cell, (p) => p)) {
+    for (const [key, list] of bySquare(instances, cell, position)) {
       const [column, row] = key.split(',').map(Number);
-      const instances = list.map(placementInstance);
+      const mesh = instancedMesh(near, material, list, castShadow);
       const chunk: Chunk = {
         x: (column + 0.5) * cell,
         z: (row + 0.5) * cell,
         detail: 'near',
-        near: instancedMesh(near, material, instances, castShadow),
-        far: far && instancedMesh(far, material, instances, castShadow)
+        near: mesh,
+        far: far && twin(mesh, far)
       };
       parent.add(chunk.near);
       if (chunk.far) parent.add(chunk.far);

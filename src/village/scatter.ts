@@ -64,13 +64,29 @@ function outside(p: Vec2, o: Obstacle): number {
   return Math.max(Math.abs(dx * cos - dz * sin) - o.halfWidth, Math.abs(dx * sin + dz * cos) - o.halfDepth);
 }
 
+/** A cheap first look: most obstacles are far away from any one spot. */
+function isFar(p: Vec2, o: Obstacle, gap: number): boolean {
+  const reach = (o.kind === 'circle' ? o.radius : o.halfWidth + o.halfDepth) + 2 * Math.abs(gap);
+  return Math.abs(p.x - o.x) > reach || Math.abs(p.z - o.z) > reach;
+}
+
+/** Is any point of the line within `reach` of the spot? Compares sides first, because `hypot` is slow. */
+function passesBy(line: readonly Vec2[], p: Vec2, reach: number): boolean {
+  for (const q of line) {
+    const dx = Math.abs(q.x - p.x);
+    const dz = Math.abs(q.z - p.z);
+    if (dx <= reach && dz <= reach && Math.hypot(dx, dz) <= reach) return true;
+  }
+  return false;
+}
+
 /** Is the spot at least `gap` away from roads, water, fields and everything built? */
 function isBare(p: Vec2, gap: number): boolean {
   return (
     Math.abs(p.z - CANAL.z) > CANAL.halfWidth + gap &&
     outsideBox(p, { x: YARD.x, z: YARD.z, halfWidth: YARD.width / 2, halfDepth: YARD.depth / 2 }) > gap &&
-    STATIC_OBSTACLES.every((o) => outside(p, o) > gap) &&
-    ROAD_LINES.every(({ road, line }) => line.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > road.width / 2 + 0.3 + gap))
+    STATIC_OBSTACLES.every((o) => isFar(p, o, gap) || outside(p, o) > gap) &&
+    ROAD_LINES.every(({ road, line }) => !passesBy(line, p, road.width / 2 + 0.3 + gap))
   );
 }
 
@@ -136,7 +152,7 @@ function shrubs(rand: Random, plants: Scatter['plants']): void {
 function meadow(rand: Random, grass: Placement[], flowers: Placement[]): void {
   for (let i = 0; i < 26000; i++) {
     const p = { x: rand(-50, 50), z: rand(-36, 56) };
-    if (!isBare(p, -0.2) || STATIC_OBSTACLES.some((o) => outside(p, o) < 0)) continue;
+    if (!isBare(p, -0.2) || STATIC_OBSTACLES.some((o) => !isFar(p, o, 0) && outside(p, o) < 0)) continue;
     grass.push({ ...p, scale: rand(0.9, 1.7), turn: rand(0, Math.PI * 2), tint: pick(rand, GRASS_TINTS) });
     if (grass.length % 13 === 0) {
       flowers.push({ x: p.x + 0.1, z: p.z, scale: rand(1, 1.7), turn: 0, tint: pick(rand, FLOWER_TINTS) });
@@ -192,18 +208,35 @@ function pebbles(rand: Random): Placement[] {
   return stones.filter((p) => !onRoad(p));
 }
 
+export const emptyScatter = (): Scatter => ({
+  plants: { 'broad-a': [], 'broad-b': [], 'broad-c': [], bamboo: [], areca: [], banana: [], shrub: [] },
+  grass: [],
+  flowers: [],
+  rice: [],
+  pebbles: []
+});
+
+/** Pieces of work that fill `out`; run them in order. */
+export function scatterSteps(out: Scatter): (() => void)[] {
+  return [
+    () => trees(randomFrom(5), out.plants),
+    () => {
+      arecas(randomFrom(11), out.plants);
+      bananas(randomFrom(6), out.plants);
+      shrubs(randomFrom(7), out.plants);
+    },
+    () => meadow(randomFrom(8), out.grass, out.flowers),
+    () => {
+      out.rice = rice(randomFrom(9));
+      out.pebbles = pebbles(randomFrom(10));
+    }
+  ];
+}
+
 export function scatterVillage(): Scatter {
-  const plants: Scatter['plants'] = {
-    'broad-a': [], 'broad-b': [], 'broad-c': [], bamboo: [], areca: [], banana: [], shrub: []
-  };
-  const grass: Placement[] = [];
-  const flowers: Placement[] = [];
-  trees(randomFrom(5), plants);
-  arecas(randomFrom(11), plants);
-  bananas(randomFrom(6), plants);
-  shrubs(randomFrom(7), plants);
-  meadow(randomFrom(8), grass, flowers);
-  return { plants, grass, flowers, rice: rice(randomFrom(9)), pebbles: pebbles(randomFrom(10)) };
+  const scatter = emptyScatter();
+  for (const run of scatterSteps(scatter)) run();
+  return scatter;
 }
 
 const TRUNK_RADIUS: Record<PlantKind, number> = {

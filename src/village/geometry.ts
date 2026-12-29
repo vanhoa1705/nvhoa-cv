@@ -155,6 +155,20 @@ export function roofTile(width: number, length: number, arch: number, color = '#
   return paint(geometryFrom(position, normal, index), color);
 }
 
+/** The same tile for the distance: a low ridge without the thick edge. */
+export function roofTileFar(width: number, length: number, arch: number): BufferGeometry {
+  const position: number[] = [];
+  const normal: number[] = [];
+  for (const side of [-1, 0, 1]) {
+    const y = side === 0 ? arch : 0;
+    for (const z of [0, length]) {
+      position.push((side * width) / 2, y, z);
+      normal.push(side * 0.23, 0.97, 0);
+    }
+  }
+  return paint(geometryFrom(position, normal, [0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4]), '#ffffff');
+}
+
 /**
  * Tree crown: leaf cards scattered over the blobs. Normals point away from each blob rather than from the card, so the
  * crown shades like one soft volume. The cards carry `uv` for the leaf texture.
@@ -221,6 +235,7 @@ export function leafCards(
 /** Joins solid shapes into one non-indexed shape without `uv`. */
 export function mergeSolid(parts: readonly BufferGeometry[]): BufferGeometry {
   const plain = parts.map((part) => {
+    if (!part.index && !part.hasAttribute('uv')) return part;
     const g = part.index ? part.toNonIndexed() : part.clone();
     g.deleteAttribute('uv');
     return g;

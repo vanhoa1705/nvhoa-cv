@@ -1,7 +1,7 @@
 /** The running 3D scene: renderer, light, frame loop. React talks to this class only. */
 import {
-  ACESFilmicToneMapping, Color, DirectionalLight, Fog, HemisphereLight, PCFShadowMap, PerspectiveCamera, Scene, Vector3,
-  WebGLRenderer
+  ACESFilmicToneMapping, Color, DirectionalLight, Fog, HemisphereLight, PCFShadowMap, PerspectiveCamera, Quaternion, Scene,
+  Vector3, WebGLRenderer
 } from 'three';
 import { CameraRig, framing, rotateInput } from './camera-rig';
 import { Character } from './character';
@@ -10,7 +10,7 @@ import type { Vec2 } from './layout';
 import type { Walker } from './movement';
 import { NavGrid } from './navigation';
 import { Picker } from './picker';
-import { QUALITY, QualityGovernor, pixelRatioFor } from './quality';
+import { QUALITY, QualityGovernor, needsDrawing, pixelRatioFor } from './quality';
 import type { QualityLevel } from './quality';
 import { plantObstacles } from './scatter';
 import { Visitor } from './visitor';
@@ -39,6 +39,10 @@ type Point3 = Vec2 & { y: number };
 const STANDING: Vec2 = { x: 0, z: 0 };
 /** Longest frame the animations follow; after a pause they carry on from where they were. */
 const LONGEST_FRAME = 0.1;
+/** Building work goes on this long, in milliseconds, before the page gets a turn. */
+const WORK_SLICE = 12;
+/** Camera moves smaller than this, in metres or as a share of a turn, cannot be seen. */
+const UNSEEN = 1e-4;
 
 /** Lets the browser paint and handle input between two pieces of work. */
 const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -60,6 +64,10 @@ export class VillageScene {
   private screen = { width: 1, height: 1, pixelRatio: 1 };
   private paused = false;
   private lastFrame = 0;
+  /** What the picture on screen shows. */
+  private readonly drawn = { at: 0, position: new Vector3(), turn: new Quaternion(), moving: false };
+  /** Set when the picture is out of date for another reason than movement. */
+  private stale = true;
   private frameId = 0;
   private disposed = false;
 
@@ -103,9 +111,13 @@ export class VillageScene {
 
   resize(width: number, height: number, pixelRatio: number): void {
     if (this.disposed || width <= 0 || height <= 0) return;
+    const { screen } = this;
+    const ratio = pixelRatioFor(this.level, width, height, pixelRatio);
+    // Setting the size again, even the same one, throws the picture away.
+    if (width === screen.width && height === screen.height && ratio === this.renderer.getPixelRatio()) return;
     this.screen = { width, height, pixelRatio };
-    this.renderer.setPixelRatio(pixelRatioFor(this.level, width, height, pixelRatio));
-    this.renderer.setSize(width, height, false);
+    this.renderer.setDrawingBufferSize(width, height, ratio);
+    this.stale = true;
     this.camera.aspect = width / height;
     const { fov, overview } = framing(this.camera.aspect);
     this.camera.fov = fov;
@@ -149,6 +161,7 @@ export class VillageScene {
     this.camera.position.copy(before.position);
     this.camera.quaternion.copy(before.turn);
     this.applyLevel(before.level);
+    this.stale = true;
     return { ms, triangles, calls };
   }
 
@@ -159,6 +172,7 @@ export class VillageScene {
   /** Moves the visitor to a landmark at once and looks at them there. */
   standAt(siteId: string): void {
     this.visitor?.standAt(siteId);
+    this.stale = true;
     this.rig.follow();
   }
 
@@ -226,6 +240,8 @@ export class VillageScene {
   }
 
   private async build(signal: AbortSignal): Promise<void> {
+    await breathe();
+    signal.throwIfAborted();
     const world = new VillageWorld();
     this.world = world;
     this.scene.add(world.root);
@@ -235,10 +251,14 @@ export class VillageScene {
       () => this.renderer.compileAsync(this.scene, this.camera),
       () => this.drawShadows(world)
     ];
+    let sliceStart = -Infinity;
     for (const [i, run] of work.entries()) {
-      this.events.onProgress(i, work.length);
-      await breathe();
-      signal.throwIfAborted();
+      if (performance.now() - sliceStart > WORK_SLICE) {
+        this.events.onProgress(i, work.length);
+        await breathe();
+        signal.throwIfAborted();
+        sliceStart = performance.now();
+      }
       await run();
       signal.throwIfAborted();
     }
@@ -262,6 +282,9 @@ export class VillageScene {
   /** The village stands still, so its shadows are drawn once. */
   private drawShadows(world: VillageWorld): void {
     world.showForShadow(SHADOW_RADIUS);
+    // Only the figure moves from here on, so the scene no longer works out a thousand unchanged places per frame.
+    this.scene.updateMatrixWorld();
+    this.scene.matrixWorldAutoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
   }
@@ -272,14 +295,32 @@ export class VillageScene {
     this.lastFrame = now;
     if (document.hidden || elapsed <= 0) return;
     const dt = Math.min(elapsed / 1000, LONGEST_FRAME);
-    this.watchSpeed(elapsed);
+    // Rare pictures of a still village say nothing about the speed of the machine.
+    if (this.drawn.moving) this.watchSpeed(elapsed);
     this.moveVisitor(dt);
     this.picker?.updateHover();
+    this.drawn.moving = this.isMoving();
+    const changed = this.drawn.moving || this.stale;
+    if (!needsDrawing({ changed, paused: this.paused, sinceDrawn: now - this.drawn.at })) return;
+    this.stale = false;
+    this.drawn.at = now;
+    this.drawn.position.copy(this.camera.position);
+    this.drawn.turn.copy(this.camera.quaternion);
     this.world?.animateWater(now / 1000);
     this.world?.updateDetail(this.camera.position, QUALITY[this.level]);
     this.renderer.render(this.scene, this.camera);
     this.events.onFrame();
   };
+
+  /** Compares with the picture on screen, so that slow movements add up until they show. */
+  private isMoving(): boolean {
+    const { position, quaternion } = this.camera;
+    return (
+      this.character.moving ||
+      position.distanceTo(this.drawn.position) > UNSEEN ||
+      quaternion.angleTo(this.drawn.turn) > UNSEEN
+    );
+  }
 
   /** The opening flight shows the whole village at once, which says little about the walk that follows. */
   private watchSpeed(elapsed: number): void {
@@ -303,6 +344,7 @@ export class VillageScene {
     if (this.paused) walker.moving = false;
     else this.visitor.step(rotateInput(this.input, this.rig.yaw), dt);
     this.character.update(dt, walker, bridgeHeight(walker));
+    this.character.group.updateMatrixWorld();
     this.rig.update(dt, walker);
   }
 
