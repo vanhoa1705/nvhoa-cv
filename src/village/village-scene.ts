@@ -95,7 +95,7 @@ export class VillageScene {
     private readonly canvas: HTMLCanvasElement,
     private readonly events: SceneEvents
   ) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.enabled = true;
@@ -271,6 +271,7 @@ export class VillageScene {
   private addVisitor(world: VillageWorld): void {
     const grid = new NavGrid([...STATIC_OBSTACLES, ...plantObstacles(world.scatter)]);
     const visitor = new Visitor(grid, this.events);
+    this.rig.avoid(world.hollows);
     this.visitor = visitor;
     this.picker = new Picker(this.camera, this.canvas, {
       onSite: (id) => this.events.onSiteClick(id),

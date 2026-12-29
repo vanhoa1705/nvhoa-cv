@@ -3,8 +3,10 @@
  * space: solid parts to be merged into few draws, and roof tiles as instances.
  */
 import { BufferGeometry, Float32BufferAttribute, Matrix4, PlaneGeometry, Vector3 } from 'three';
-import { ball, block, lathe, limb, mergeSolid, paint } from './geometry';
+import { block, limb, mergeSolid, paint, smoothLathe, sweep } from './geometry';
 import type { BlockStyle, Point } from './geometry';
+import { ROOF_CURVE } from './hollow';
+import type { Hollow, HollowShape } from './hollow';
 import { pick, randomFrom } from './random';
 import type { Random } from './random';
 
@@ -17,9 +19,11 @@ export interface Structure {
   solids: BufferGeometry[];
   tiles: TileInstance[];
   thatch: TileInstance[];
+  /** Where the camera must not go. */
+  hollows: Hollow[];
 }
 
-export const emptyStructure = (): Structure => ({ solids: [], tiles: [], thatch: [] });
+export const emptyStructure = (): Structure => ({ solids: [], tiles: [], thatch: [], hollows: [] });
 
 export const WOOD = ['#8a4f2c', '#965a34', '#7c4526', '#a0653c'] as const;
 export const DARK_WOOD = '#4a2a1a';
@@ -33,7 +37,6 @@ export const TILE_COLORS = ['#b34a2c', '#a23f26', '#c25a37', '#953620', '#8c4a34
 const THATCH_COLORS = ['#b8924e', '#a98242', '#c7a45e', '#997339'] as const;
 const THATCH_RIDGE = '#8f6d38';
 export const STONE_BLOCKS = ['#aaa194', '#9d9487', '#b5ac9f'] as const;
-const JADE = '#5f8f86';
 
 export interface RoofShape {
   /** Height of the eaves. */
@@ -62,8 +65,9 @@ export class Builder {
     return new Builder(this.out, this.matrix.clone().multiply(matrix), this.rand);
   }
 
-  raised(y: number): Builder {
-    return this.child(new Matrix4().makeTranslation(0, y, 0));
+  /** A builder standing on another spot. */
+  at(x: number, y: number, z: number): Builder {
+    return this.child(new Matrix4().makeTranslation(x, y, z));
   }
 
   add(...parts: BufferGeometry[]): void {
@@ -80,7 +84,7 @@ export class Builder {
   }
 
   rod(from: Point, to: Point, radius: number, color: string, endRadius = radius, sides = 7): void {
-    this.add(limb(from, to, radius, endRadius, { sides, segments: 1 }, color));
+    this.add(limb(from, to, radius, endRadius, { sides, segments: 1, closed: true }, color));
   }
 
   /** Round pillar on a stone foot. */
@@ -89,10 +93,9 @@ export class Builder {
     this.box(radius * 3, 0.14, radius * 3, STONE, x, y, z);
   }
 
-  tube(points: readonly Point[], radius: number, color: string, endRadius = radius): void {
-    const last = points.length - 1;
-    const at = (i: number) => radius + ((endRadius - radius) * i) / last;
-    for (let i = 0; i < last; i++) this.rod(points[i], points[i + 1], at(i), color, at(i + 1));
+  /** Bent rod through all points. */
+  tube(points: readonly Point[], radius: number, color: string, endRadius = radius, sides = 7): void {
+    this.add(sweep(points, radius, endRadius, sides, color));
   }
 
   steps(width: number, count: number, z: number, height: number): void {
@@ -139,38 +142,26 @@ export class Builder {
     }
   }
 
-  lantern(x: number, y: number, z: number, color = '#e0412a'): void {
-    this.add(ball(0.2, color).scale(1, 0.85, 1).translate(x, y, z));
-    this.box(0.16, 0.05, 0.16, GOLD, x, y + 0.15, z);
-    this.box(0.16, 0.05, 0.16, GOLD, x, y - 0.2, z);
-    this.box(0.03, 0.22, 0.03, GOLD, x, y - 0.4, z);
-    this.box(0.015, 0.35, 0.015, DARK_WOOD, x, y + 0.18, z);
-  }
-
-  /** Two dragons facing the moon on the ridge. */
-  ridgeDragons(y: number, half: number): void {
-    const joints = 14;
-    for (const side of [-1, 1]) {
-      const body: Point[] = Array.from({ length: joints + 1 }, (_, i) => {
-        const t = i / joints;
-        return [side * (half - t * (half - 0.65)), y + 0.12 + 0.2 * Math.sin(t * 11) + t * 0.25, 0];
-      });
-      this.tube(body, 0.05, JADE, 0.11);
-      const head = body[joints];
-      this.add(ball(0.17, JADE).translate(head[0], head[1] + 0.04, 0));
-      for (let i = 1; i < joints; i += 2) {
-        this.box(0.05, 0.16, 0.03, GOLD, body[i][0], body[i][1] + 0.05, 0, { rz: -side * 0.4 });
-      }
-    }
-    this.add(ball(0.24, '#e8b23c').translate(0, y + 0.5, 0));
-  }
-
   finial(y: number, points: readonly (readonly [number, number])[]): void {
-    this.add(lathe(points, 14, GOLD).translate(0, y, 0));
+    this.add(paint(smoothLathe(points, 16, points.length * 4), GOLD).translate(0, y, 0));
+  }
+
+  /** Keeps the camera out of a closed room standing on height `y`. */
+  room(width: number, height: number, depth: number, x: number, y: number, z: number): void {
+    const halfWidth = width / 2;
+    const halfDepth = depth / 2;
+    this.at(x, 0, z).hollow({
+      y, height, halfWidth, halfDepth, topHalfWidth: halfWidth, topHalfDepth: halfDepth
+    });
+  }
+
+  private hollow(shape: HollowShape): void {
+    this.out.hollows.push({ toLocal: this.matrix.clone().invert(), shape });
   }
 
   /** Four-sided roof with swept corners, laid tile by tile. */
   curvedRoof(shape: RoofShape): void {
+    this.hollow(shape);
     for (let side = 0; side < 4; side++) this.roofSide(shape, side);
     if (shape.topHalfWidth > 0.3) {
       const top = shape.y + shape.height - 0.02;
@@ -189,10 +180,12 @@ export class Builder {
     /** Surface point: `x` along the eaves, `t` from the ridge (0) to the eaves (1). */
     const surface = (x: number, t: number) => {
       const u = Math.min(1, Math.abs(x) / Math.max(across(t), 0.01));
+      // Both sides of a corner sweep out equally far, so that they meet under the ridge.
+      const sweep = 0.35 * shape.lift * Math.pow(u, 6) * t;
       return new Vector3(
-        x,
-        shape.y + shape.height * Math.pow(1 - t, 1.55) + shape.lift * Math.pow(u, 5) * t * t,
-        outward(t) + 0.35 * shape.lift * Math.pow(u, 6) * t
+        x + Math.sign(x) * sweep,
+        shape.y + shape.height * Math.pow(1 - t, ROOF_CURVE) + shape.lift * Math.pow(u, 5) * t * t,
+        outward(t) + sweep
       );
     };
     const face = this.child(new Matrix4().makeRotationY((side * Math.PI) / 2));
@@ -258,11 +251,13 @@ export class Builder {
 
 /** Dark boards under the tiles, visible from both sides. */
 function underlay(surface: (x: number, t: number) => Vector3, across: (t: number) => number, color: string): BufferGeometry {
-  const columns = 16;
+  const columns = 10;
   const rows = 8;
   const at = (row: number, column: number) => {
     const t = row / rows;
-    const p = surface(across(t) * (-1 + (2 * column) / columns), t);
+    // Columns crowd towards the corners, where the roof bends upwards.
+    const u = -1 + (2 * column) / columns;
+    const p = surface(across(t) * Math.sign(u) * Math.pow(Math.abs(u), 0.6), t);
     return [p.x, p.y - 0.05, p.z];
   };
   const position: number[] = [];

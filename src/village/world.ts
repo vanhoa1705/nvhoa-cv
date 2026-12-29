@@ -6,6 +6,7 @@ import type { Structure } from './builder';
 import { ChunkedField, instancedChunks, placementInstance, solidChunks } from './chunks';
 import type { Instance } from './chunks';
 import { paint, roofTile, roofTileFar } from './geometry';
+import type { Hollow } from './hollow';
 import { groundSolids, groundSurfaces, land } from './ground';
 import type { Surface } from './ground';
 import { structureSteps } from './landmarks';
@@ -37,6 +38,8 @@ export class VillageWorld {
   readonly materials: VillageMaterials = createMaterials();
   /** Empty until the first steps have run. */
   readonly scatter: Scatter = emptyScatter();
+  /** Insides of the buildings; empty until the first steps have run. */
+  readonly hollows: Hollow[] = [];
   private readonly plants: ChunkedField[] = [];
   private readonly meadow: ChunkedField[] = [];
   private readonly roofs: ChunkedField[] = [];
@@ -122,7 +125,8 @@ export class VillageWorld {
     }
   }
 
-  private addStructures({ solids, tiles, thatch }: Structure): void {
+  private addStructures({ solids, tiles, thatch, hollows }: Structure): void {
+    this.hollows.push(...hollows);
     for (const chunk of solidChunks([...solids, ...groundSolids()], SOLID_CELL)) {
       this.addMesh(chunk, this.materials.solid, true);
     }

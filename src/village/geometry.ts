@@ -4,7 +4,7 @@
  */
 import {
   BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, IcosahedronGeometry, LatheGeometry, MathUtils, Quaternion,
-  Vector2, Vector3
+  SplineCurve, Vector2, Vector3
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -27,6 +27,8 @@ export interface LimbStyle {
   segments: number;
   bend?: Point;
   flare?: number;
+  /** Covers the ends, for rods whose ends can be seen. */
+  closed?: boolean;
 }
 
 /** Below this thickness a rounded edge is invisible, and a plain box costs 12 triangles instead of 108. */
@@ -84,6 +86,13 @@ export function lathe(points: readonly (readonly [number, number])[], segments: 
   return paint(new LatheGeometry(points.map(([x, y]) => new Vector2(x, y)), segments), color);
 }
 
+/** Like `lathe`, but with a flowing outline through the points, drawn in `rows` steps. */
+export function smoothLathe(points: readonly (readonly [number, number])[], segments: number, rows: number): BufferGeometry {
+  const curve = new SplineCurve(points.map(([x, y]) => new Vector2(x, y)));
+  // The curve may swing a hair past the axis.
+  return lathe(curve.getPoints(rows).map(({ x, y }) => [Math.max(0, x), y] as const), segments);
+}
+
 /** Smooth 20-triangle ball. */
 export function ball(radius: number, color = '#ffffff'): BufferGeometry {
   const raw = new IcosahedronGeometry(1, 0);
@@ -94,13 +103,13 @@ export function ball(radius: number, color = '#ffffff'): BufferGeometry {
   return paint(g.scale(radius, radius, radius), color);
 }
 
-/** Tapered, slightly bent rod, open at both ends. `r1 = 0` gives a pointed tip. */
+/** Tapered, slightly bent rod, open at both ends unless `closed`. `r1 = 0` gives a pointed tip. */
 export function limb(
   from: Point,
   to: Point,
   r0: number,
   r1: number,
-  { sides, segments, bend = [0, 0, 0], flare = 0 }: LimbStyle,
+  { sides, segments, bend = [0, 0, 0], flare = 0, closed = false }: LimbStyle,
   color = '#ffffff'
 ): BufferGeometry {
   const a = new Vector3(...from);
@@ -125,6 +134,54 @@ export function limb(
       index.push(p, q, q + sides);
       if (r1 > 0 || i < segments - 1) index.push(p, q + sides, p + sides);
     }
+  }
+  const along = UP.clone().applyQuaternion(turn);
+  for (const end of closed ? [0, 1] : []) {
+    if (end === 1 && r1 <= 0) continue;
+    const rim = end * segments * sides;
+    const o = position.length / 3;
+    const facing = end ? 1 : -1;
+    for (let k = 0; k < sides; k++) {
+      position.push(...position.slice((rim + k) * 3, (rim + k) * 3 + 3));
+      normal.push(along.x * facing, along.y * facing, along.z * facing);
+    }
+    for (let k = 1; k < sides - 1; k++) index.push(o, o + (end ? k : k + 1), o + (end ? k + 1 : k));
+  }
+  return paint(geometryFrom(position, normal, index), color);
+}
+
+/** Bent rod through all points without gaps at the joints, closed at both ends. The radius changes evenly along it. */
+export function sweep(points: readonly Point[], r0: number, r1: number, sides: number, color: string): BufferGeometry {
+  const path = points.map((p) => new Vector3(...p));
+  const last = path.length - 1;
+  const position: number[] = [];
+  const normal: number[] = [];
+  const index: number[] = [];
+  const along = new Vector3();
+  const before = new Vector3();
+  const turn = new Quaternion();
+  const bend = new Quaternion();
+  path.forEach((center, i) => {
+    along.copy(path[Math.min(last, i + 1)]).sub(path[Math.max(0, i - 1)]).normalize();
+    // Carrying the turn on from joint to joint keeps the rod from twisting.
+    bend.setFromUnitVectors(i === 0 ? UP : before, along);
+    turn.premultiply(bend);
+    before.copy(along);
+    const radius = r0 + ((r1 - r0) * i) / last;
+    for (let k = 0; k < sides; k++) {
+      const angle = (k / sides) * Math.PI * 2;
+      const n = new Vector3(Math.sin(angle), 0, Math.cos(angle)).applyQuaternion(turn);
+      position.push(center.x + n.x * radius, center.y + n.y * radius, center.z + n.z * radius);
+      normal.push(n.x, n.y, n.z);
+      if (i === last) continue;
+      const p = i * sides + k;
+      const q = i * sides + ((k + 1) % sides);
+      index.push(p, q, q + sides, p, q + sides, p + sides);
+    }
+  });
+  for (let k = 1; k < sides - 1; k++) {
+    const end = last * sides;
+    index.push(0, k + 1, k, end, end + k, end + k + 1);
   }
   return paint(geometryFrom(position, normal, index), color);
 }
