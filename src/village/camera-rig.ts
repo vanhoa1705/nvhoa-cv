@@ -1,7 +1,8 @@
 /** Moves the camera: overview first, then behind the visitor. The visitor can turn and zoom at any time. */
-import { MathUtils, Vector3 } from 'three';
-import type { PerspectiveCamera } from 'three';
+import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { pullOut } from './hollow';
+import type { Hollow } from './hollow';
 import type { Vec2 } from './layout';
 
 type Mode = 'overview' | 'follow';
@@ -43,8 +44,11 @@ export function rotateInput(input: Vec2, yaw: number): Vec2 {
 }
 
 export class CameraRig {
+  /** Where the visitor put the camera. The real one stays closer while a building is in the way. */
+  private readonly wanted = new PerspectiveCamera();
   private readonly controls: OrbitControls;
   private readonly walker = new Vector3();
+  private hollows: readonly Hollow[] = [];
   private mode: Mode = 'overview';
   private flight: Flight | null = null;
   /** Seconds left of the opening view; null once the opening is over. */
@@ -55,7 +59,7 @@ export class CameraRig {
     private readonly dom: HTMLElement,
     private readonly reducedMotion: boolean
   ) {
-    this.controls = new OrbitControls(camera, dom);
+    this.controls = new OrbitControls(this.wanted, dom);
     this.controls.enablePan = false;
     this.controls.enableDamping = true;
     this.controls.minDistance = 7;
@@ -67,7 +71,7 @@ export class CameraRig {
 
   /** Direction from the target to the camera, around Y; 0 means the camera stands south and looks north. */
   get yaw(): number {
-    const { position } = this.camera;
+    const { position } = this.wanted;
     const { target } = this.controls;
     return Math.atan2(position.x - target.x, position.z - target.z);
   }
@@ -75,6 +79,11 @@ export class CameraRig {
   /** True while the opening plays. */
   get inIntro(): boolean {
     return this.hold !== null;
+  }
+
+  /** Keeps the camera out of these from now on. */
+  avoid(hollows: readonly Hollow[]): void {
+    this.hollows = hollows;
   }
 
   set enabled(enabled: boolean) {
@@ -111,10 +120,11 @@ export class CameraRig {
     if (this.mode === 'follow') {
       this.controls.target.x += dx;
       this.controls.target.z += dz;
-      this.camera.position.x += dx;
-      this.camera.position.z += dz;
+      this.wanted.position.x += dx;
+      this.wanted.position.z += dz;
     }
     this.controls.update();
+    this.place();
   }
 
   dispose(): void {
@@ -134,7 +144,7 @@ export class CameraRig {
     this.flight = {
       progress: 0,
       duration: this.reducedMotion ? 0 : seconds,
-      position: this.camera.position.clone(),
+      position: this.wanted.position.clone(),
       target: this.controls.target.clone()
     };
   }
@@ -158,18 +168,28 @@ export class CameraRig {
     }
     const { position, target } = this.destination();
     const t = MathUtils.smootherstep(flight.progress, 0, 1);
-    this.camera.position.lerpVectors(flight.position, position, t);
+    this.wanted.position.lerpVectors(flight.position, position, t);
     this.controls.target.lerpVectors(flight.target, target, t);
-    this.camera.lookAt(this.controls.target);
+    this.wanted.lookAt(this.controls.target);
+    this.place();
   }
 
   private land(): void {
     const { position, target } = this.destination();
     this.flight = null;
     if (this.mode === 'follow') this.hold = null;
-    this.camera.position.copy(position);
+    this.wanted.position.copy(position);
     this.controls.target.copy(target);
     this.controls.maxDistance = this.mode === 'follow' ? FOLLOW.farthest : Math.max(OVERVIEW.farthest, position.distanceTo(target));
     this.controls.update();
+    this.place();
+  }
+
+  private place(): void {
+    const { position, quaternion } = this.camera;
+    position.copy(this.wanted.position);
+    quaternion.copy(this.wanted.quaternion);
+    // Moving straight ahead leaves the direction of view as it is. A flight passes quickly and must not jump.
+    if (this.mode === 'follow' && !this.flight) pullOut(this.hollows, position, this.controls.target);
   }
 }

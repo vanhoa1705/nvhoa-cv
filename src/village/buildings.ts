@@ -1,8 +1,9 @@
 /** Building types shared by several places: long halls, pagoda towers and thatched homes. */
 import { Matrix4 } from 'three';
-import { DARK_WOOD, GOLD, LIME, PALE_STONE, RED_WOOD, STONE, WOOD } from './builder';
+import { DARK_WOOD, GOLD, LIME, RED_WOOD, STONE, WOOD } from './builder';
 import type { Builder } from './builder';
-import { ball, lathe } from './geometry';
+import { lathe } from './geometry';
+import { LANTERN, jar, lantern, lotusBud, strawStack } from './props';
 
 export interface HallSize {
   width: number;
@@ -30,6 +31,7 @@ export function hall(b: Builder, { width, depth, height, bays, wall = LIME }: Ha
   }
   for (const side of [-1, 1]) b.box(0.18, height, depth - 1.1, wall, (side * width) / 2, HALL_BASE, -0.35);
   b.box(width, height, 0.18, wall, 0, HALL_BASE, -depth / 2 + 0.2);
+  b.room(width, height, depth - 1.1, 0, HALL_BASE, -0.35);
   b.curvedRoof({
     y: height + 0.55,
     halfWidth: width / 2 + 1.5,
@@ -54,13 +56,13 @@ const FINIAL = [[0.3, 0], [0.32, 0.12], [0.14, 0.2], [0.26, 0.42], [0.12, 0.6], 
 
 export function tower(ground: Builder, { floors, color, lit = false }: TowerStyle): void {
   ground.stoneBase(7, 7, 0.45);
-  const b = ground.raised(0.45);
+  const b = ground.at(0, 0.45, 0);
   b.stoneBase(5.8, 5.8, 0.4);
   b.steps(1.6, 3, 2.9, 0.4);
   for (const x of [-3.2, 3.2]) {
     for (const z of [-3.2, 3.2]) {
       b.box(0.35, 0.7, 0.35, STONE, x, 0, z);
-      b.add(ball(0.2, PALE_STONE).translate(x, 0.85, z));
+      lotusBud(b.at(x, 0.7, z), 0.2);
     }
   }
   let y = 0.4;
@@ -69,9 +71,10 @@ export function tower(ground: Builder, { floors, color, lit = false }: TowerStyl
     const height = 2 - floor * 0.07;
     const top = floor === floors - 1;
     b.box(width - 0.2, height, width - 0.2, LIME, 0, y, 0);
+    b.room(width, height, width, 0, y, 0);
     for (let side = 0; side < 4; side++) {
       const face = b.child(new Matrix4().makeRotationY((side * Math.PI) / 2));
-      towerFace(face, { width, height, y, color, balcony: floor > 0, lantern: lit || floor === 0 });
+      towerFace(face, { width, height, y, color, balcony: floor > 0, lit: lit || floor === 0 });
     }
     y += height;
     const upper = top ? 0.05 : floorWidth(floor + 1) / 2 + 0.42;
@@ -89,6 +92,7 @@ export function tower(ground: Builder, { floors, color, lit = false }: TowerStyl
   b.finial(y, FINIAL);
   for (const side of [-1, 1]) {
     ground.rod([side * 2.6, 0, 4.2], [side * 2.6, 5.85, 4.2], 0.07, DARK_WOOD);
+    ground.rod([side * 2.6, 5.85, 4.2], [side * 2.6, 6.2, 4.2], 0.09, GOLD, 0.01);
     for (let i = 0; i < 6; i++) {
       ground.box(0.62, 0.62, 0.03, i % 2 ? GOLD : color, side * 2.98, 1.95 + i * 0.62, 4.2);
     }
@@ -101,10 +105,11 @@ interface FaceStyle {
   y: number;
   color: string;
   balcony: boolean;
-  lantern: boolean;
+  /** A lantern hangs from the corner instead of a bell. */
+  lit: boolean;
 }
 
-function towerFace(b: Builder, { width, height, y, color, balcony, lantern }: FaceStyle): void {
+function towerFace(b: Builder, { width, height, y, color, balcony, lit }: FaceStyle): void {
   const half = width / 2;
   for (const x of [-half, -half / 3, half / 3]) b.rod([x, y, half], [x, y + height, half], 0.11, color, 0.1, 9);
   b.panelDoor(half * 0.56, height * 0.78, 0, y, half - 0.08);
@@ -128,8 +133,8 @@ function towerFace(b: Builder, { width, height, y, color, balcony, lantern }: Fa
     b.box(width + 0.9, 0.05, 0.06, color, 0, y + 0.3, rail);
     for (let i = 0; i <= 10; i++) b.box(0.05, 0.6, 0.05, color, -rail + (i * rail) / 5, y, rail);
   }
-  if (lantern) {
-    b.lantern(half + 0.55, y + height * 0.68, half + 0.55);
+  if (lit) {
+    lantern(b.at(half + 0.55, y + height * 0.68, half + 0.55), LANTERN);
   } else {
     const bell = lathe([[0.02, 0.2], [0.06, 0.16], [0.09, 0]], 8, '#d8a93a');
     b.add(bell.translate(half + 0.95, y + height + 0.02, half + 0.95));
@@ -140,6 +145,7 @@ function towerFace(b: Builder, { width, height, y, color, balcony, lantern }: Fa
 export function hut(b: Builder, width = 4.4): void {
   b.box(width + 0.8, 0.22, 4, '#9b7650', 0, 0, 0);
   b.box(width, 1.7, 2.8, '#c79f6b', 0, 0.2, -0.2);
+  b.room(width, 1.7, 2.8, 0, 0.2, -0.2);
   for (let i = 0; i <= 8; i++) {
     for (const side of [-1, 1]) b.box(0.05, 1.6, 0.05, '#8b6336', -width / 2 + (i * width) / 8, 0.25, -0.2 + side * 1.42);
   }
@@ -160,9 +166,7 @@ export function hut(b: Builder, width = 4.4): void {
     thatch: true
   });
   for (const [x, z] of [[-width / 2 - 0.1, 2.3], [-width / 2 + 0.6, 2.45]]) {
-    const jar = lathe([[0.2, 0], [0.36, 0.25], [0.38, 0.45], [0.24, 0.66], [0.28, 0.72], [0.2, 0.7]], 16, '#7a3f28');
-    b.add(jar.translate(x, 0, z));
+    jar(b.at(x, 0, z));
   }
-  const straw = lathe([[1, 0], [1.15, 0.5], [0.95, 1.2], [0.5, 1.9], [0.08, 2.5], [0, 2.7]], 18, '#d3ad5a');
-  b.add(straw.translate(width / 2 + 2, 0, -0.6));
+  strawStack(b.at(width / 2 + 2, 0, -0.6));
 }
