@@ -1,6 +1,6 @@
 # Village CV
 
-A desktop-first CV website: an old Vietnamese village in 3D, where every landmark holds a chapter of the CV.
+A CV website for desktop and phones: an old Vietnamese village in 3D, where every landmark holds a chapter of the CV.
 
 ## What it does
 
@@ -8,7 +8,8 @@ A desktop-first CV website: an old Vietnamese village in 3D, where every landmar
 - Walk by clicking a landmark or the ground, or with WASD / the arrow keys. Drag to look around, scroll to zoom.
 - Each CV section has its own building: communal house (Summary), village school (Education), smithy and carpentry (Skills), messenger post (Contact), and one tower per company.
 - The menu opens every section at once, without walking.
-- Without WebGL2 the menu and popups still show the full CV. Small screens see a "Mobile not supported" message.
+- Without WebGL2 the menu and popups still show the full CV.
+- Phones get the same village with their own controls: tap to walk, drag to look, pinch to zoom, and a bar at the bottom for the menu and the map.
 
 Every shape and texture is generated in code; there are no image or model files.
 

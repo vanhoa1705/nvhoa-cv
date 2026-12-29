@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CameraRig, rotateInput } from '../../src/village/camera-rig';
-import { CANAL, bridgeHeight } from '../../src/village/layout';
+import { CameraRig, framing, rotateInput } from '../../src/village/camera-rig';
+import { CANAL, SITES, bridgeHeight } from '../../src/village/layout';
 
 /** The few DOM members the orbit controls touch. */
 class FakeElement extends EventTarget {
@@ -94,6 +94,23 @@ describe('CameraRig', () => {
     const before = camera.position.clone();
     run(rig, 0.5, { x: 20, z: 0 });
     expect(camera.position.distanceTo(before)).toBeLessThan(0.01);
+  });
+});
+
+describe('framing', () => {
+  it('leaves a desktop window as it was', () => {
+    expect(framing(1.6)).toMatchObject({ fov: 32, overview: 1, follow: 1 });
+  });
+
+  it.each([360 / 740, 390 / 844, 768 / 1024])('shows every landmark on an upright screen of %f without flying far away', (aspect) => {
+    const { fov, overview } = framing(aspect);
+    const camera = new PerspectiveCamera(fov, aspect, 0.3, 500);
+    const rig = new CameraRig(camera, new FakeElement() as unknown as HTMLElement, true);
+    rig.showOverview();
+    rig.update(0.016, walker);
+    camera.updateMatrixWorld();
+    for (const { x, z } of SITES) expect(Math.abs(new Vector3(x, 0, z).project(camera).x)).toBeLessThan(1);
+    expect(overview).toBeLessThan(1.8);
   });
 });
 

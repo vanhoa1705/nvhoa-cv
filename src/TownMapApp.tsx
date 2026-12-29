@@ -6,6 +6,7 @@ import type { RefObject } from 'react';
 import type { CVArea, CVCompany } from './cv-types';
 import { companies, heroCopy, legend, locations } from './town-data';
 import Hud from './town-map/Hud';
+import MobileHud from './town-map/MobileHud';
 import Minimap from './town-map/Minimap';
 import Panel from './town-map/Panel';
 import { INITIAL_FLOW, areaFlow } from './town-map/area-flow';
@@ -33,8 +34,11 @@ const VillageCanvas = dynamic<VillageCanvasProps>(
 
 const AREAS: readonly CVArea[] = [...locations, ...companies];
 const NO_SCENE = '3D view is not available on this device. You can still read every section from the menu.';
-/** `unknown` until the browser has told the width, so that phones never start loading the village. */
+/** Narrow windows, and phones held sideways. */
+const PHONE = '(max-width: 820px), (pointer: coarse) and (max-height: 500px)';
+/** `unknown` until the browser has told its size. */
 type Screen = 'unknown' | 'mobile' | 'desktop';
+const SIGN_TOP = { mobile: 128, desktop: 44 };
 
 const browserStorage = () => window.localStorage;
 const areaById = (id: string | null) => AREAS.find((area) => area.id === id) ?? null;
@@ -43,7 +47,7 @@ const isCompany = (area: CVArea | null): area is CVCompany => area !== null && '
 function useScreen(): Screen {
   const [screen, setScreen] = useState<Screen>('unknown');
   useEffect(() => {
-    const query = window.matchMedia('(max-width: 820px)');
+    const query = window.matchMedia(PHONE);
     const sync = () => setScreen(query.matches ? 'mobile' : 'desktop');
     sync();
     query.addEventListener('change', sync);
@@ -58,7 +62,7 @@ export default function TownMapApp() {
   const [scene, setScene] = useState<VillageScene | null>(null);
   const [progress, setProgress] = useState(0);
   const [unavailable, setUnavailable] = useState(false);
-  const [toast, setToast] = useState('Click a landmark or walk around with WASD.');
+  const [toast, setToast] = useState<string | null>(null);
   const [showHowTo, setShowHowTo] = useState(false);
   const [hudOpen, setHudOpen] = useState(true);
   const [overview, setOverview] = useState(false);
@@ -71,6 +75,7 @@ export default function TownMapApp() {
   const projectCount = isCompany(active) ? active.projects.length : 0;
   const locked = active !== null || pending !== null;
   const hasScene = !unavailable;
+  const mobile = screen === 'mobile';
   const { background, target } = useDialogFocus(active?.id ?? (pending && `enter-${pending.id}`));
 
   const steer = useCallback(() => scene?.setInput(keys.direction()), [scene, keys]);
@@ -125,7 +130,11 @@ export default function TownMapApp() {
 
   useEffect(() => {
     const stored = readStoredLevel(browserStorage);
-    if (!stored) return;
+    if (!stored) {
+      // Phones begin in the middle: most are too slow for the full picture.
+      if (window.matchMedia(PHONE).matches) setQuality('medium');
+      return;
+    }
     setQuality(stored);
     setAutoQuality(false);
   }, []);
@@ -133,13 +142,6 @@ export default function TownMapApp() {
   useEffect(() => {
     scene?.setQuality(quality, !autoQuality);
   }, [scene, quality, autoQuality]);
-
-  useEffect(() => {
-    if (screen === 'mobile') {
-      setScene(null);
-      setProgress(0);
-    }
-  }, [screen]);
 
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -183,25 +185,22 @@ export default function TownMapApp() {
     };
   }, [keys, steer]);
 
-  if (screen === 'mobile') {
-    return (
-      <div className="app mobile-blocker">
-        <div className="card mobile-blocker-card">
-          <h1>Mobile not supported</h1>
-          <p>This CV village is designed for desktop screens. Please open it on a larger display to explore it.</p>
-        </div>
-      </div>
-    );
-  }
+  const welcomeTip = mobile ? 'Tap a building or the ground to walk there.' : 'Click a landmark or walk around with WASD.';
+  const status = !locked && (
+    <div className="toast" role="status">
+      {hasScene ? toast ?? welcomeTip : NO_SCENE}
+    </div>
+  );
 
   return (
-    <div className="app">
+    <div className={mobile ? 'app mobile' : 'app'}>
       <div ref={background}>
-        {screen === 'desktop' && hasScene && (
+        {screen !== 'unknown' && hasScene && (
           <VillageCanvas
             areas={AREAS}
             activeId={flow.active}
             visited={flow.visited}
+            signTop={mobile ? SIGN_TOP.mobile : SIGN_TOP.desktop}
             onReady={setScene}
             onProgress={(done, total) => setProgress(done / total)}
             onSiteClick={walkTo}
@@ -217,7 +216,26 @@ export default function TownMapApp() {
             <progress value={progress} max={1} aria-label="Building the village" />
           </div>
         )}
-        {(scene || !hasScene) && (
+        {(scene || !hasScene) && mobile && (
+          <MobileHud
+            heroCopy={heroCopy}
+            sections={locations}
+            companies={companies}
+            activeId={flow.active}
+            visited={flow.visited}
+            sceneReady={scene !== null}
+            overview={overview}
+            quality={quality}
+            autoQuality={autoQuality}
+            toast={status}
+            renderMap={(onWalkTo) => scene && <Minimap scene={scene} areas={AREAS} onWalkTo={onWalkTo} />}
+            onWalkTo={walkTo}
+            onOpenArea={openArea}
+            onToggleView={toggleView}
+            onNextQuality={() => chooseQuality(nextLevel(quality))}
+          />
+        )}
+        {(scene || !hasScene) && !mobile && (
           <div className={`scene-hud ${hudOpen ? '' : 'hud-closed'}`}>
             <Hud
               heroCopy={heroCopy}
@@ -248,11 +266,7 @@ export default function TownMapApp() {
                 steer();
               }}
             />
-            {!locked && (
-              <div className="toast" role="status">
-                {hasScene ? toast : NO_SCENE}
-              </div>
-            )}
+            {status}
           </div>
         )}
       </div>

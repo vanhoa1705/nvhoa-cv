@@ -11,6 +11,15 @@ export const QUALITY: Record<QualityLevel, DetailLimits & { pixelRatio: number }
 
 export const LEVELS: readonly QualityLevel[] = ['high', 'medium', 'low'];
 
+/** A phone has few points but many pixels in each, so it can afford a sharper picture. */
+const PHONE_SIDE = 500;
+const PHONE_SHARPNESS = 1.5;
+
+export function pixelRatioFor(level: QualityLevel, width: number, height: number, screenRatio: number): number {
+  const sharpness = Math.min(width, height) < PHONE_SIDE ? PHONE_SHARPNESS : 1;
+  return Math.min(screenRatio, QUALITY[level].pixelRatio * sharpness);
+}
+
 const SLOW_FPS = 40;
 const WINDOW_MS = 1000;
 const SLOW_WINDOWS = 2;

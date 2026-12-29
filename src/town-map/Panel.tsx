@@ -108,7 +108,7 @@ export default function Panel({ activeArea, dialogRef, projectIndex, onPrevProje
                   'li',
                   { key: entry.label },
                   e('strong', null, `${entry.label}: `),
-                  entry.value
+                  e('a', { href: `${entry.value.includes('@') ? 'mailto' : 'tel'}:${entry.value}` }, entry.value)
                 )
               )
             )

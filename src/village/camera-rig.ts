@@ -18,6 +18,18 @@ const OVERVIEW = { target: new Vector3(-6, 3, 0), offset: new Vector3(0, 49, 86)
 const FOLLOW = { eyeHeight: 1.4, offset: new Vector3(3, 11.1, 17), farthest: 60 };
 /** The overview is framed for this shape of window; narrower ones step back. */
 const FRAMED_ASPECT = 1.6;
+/** Half the width an upright screen has to show, for every metre of distance: all landmarks, but not the fields beside them. */
+const UPRIGHT_HALF_WIDTH = 0.34;
+const UPRIGHT_FOV = 56;
+const UPRIGHT_FOLLOW = 1.2;
+
+/** How a window of this shape looks at the village: lens in degrees, and how many times further away than usual. */
+export function framing(aspect: number): { fov: number; overview: number; follow: number } {
+  if (aspect >= 1) return { fov: 32, overview: Math.max(1, FRAMED_ASPECT / aspect), follow: 1 };
+  const halfWidth = Math.tan(MathUtils.degToRad(UPRIGHT_FOV / 2)) * aspect;
+  return { fov: UPRIGHT_FOV, overview: Math.max(1, UPRIGHT_HALF_WIDTH / halfWidth), follow: UPRIGHT_FOLLOW };
+}
+
 const INTRO_HOLD = 2.5;
 const FLIGHT_SECONDS = 2;
 const SHORT_FLIGHT_SECONDS = 0.6;
@@ -128,12 +140,14 @@ export class CameraRig {
   }
 
   private destination(): { position: Vector3; target: Vector3 } {
+    const { overview, follow } = framing(this.camera.aspect);
     if (this.mode === 'follow') {
-      return { target: this.walker.clone(), position: this.walker.clone().add(FOLLOW.offset) };
+      return { target: this.walker.clone(), position: this.walker.clone().addScaledVector(FOLLOW.offset, follow) };
     }
-    const distance = Math.max(1, FRAMED_ASPECT / this.camera.aspect);
-    const position = OVERVIEW.target.clone().addScaledVector(OVERVIEW.offset, distance);
-    return { target: OVERVIEW.target.clone(), position };
+    const target = OVERVIEW.target.clone();
+    // An upright screen has no menu on the left.
+    if (this.camera.aspect < 1) target.x = 0;
+    return { target, position: target.clone().addScaledVector(OVERVIEW.offset, overview) };
   }
 
   private advance(flight: Flight, dt: number): void {

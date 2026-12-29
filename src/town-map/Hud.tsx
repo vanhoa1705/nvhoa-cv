@@ -2,7 +2,7 @@ import type { CVArea, CVHeroCopy, CVLegendItem } from '../cv-types';
 import type { ReactNode } from 'react';
 import type { QualityLevel } from '../village/quality';
 
-const LEVEL_NAMES: Record<QualityLevel, string> = { high: 'High', medium: 'Medium', low: 'Low' };
+export const LEVEL_NAMES: Record<QualityLevel, string> = { high: 'High', medium: 'Medium', low: 'Low' };
 
 const ARROWS = [
   { code: 'ArrowUp', label: '▲', name: 'Walk up' },
@@ -11,7 +11,7 @@ const ARROWS = [
   { code: 'ArrowRight', label: '▶', name: 'Walk right' }
 ] as const;
 
-interface HudProps {
+export interface HudProps {
   heroCopy: CVHeroCopy;
   legend: readonly CVLegendItem[];
   showHowTo: boolean;
@@ -37,7 +37,7 @@ interface HudProps {
   onArrowUp(code: string): void;
 }
 
-function AreaList({
+export function AreaList({
   title,
   areas,
   activeId,

@@ -7,6 +7,8 @@ export interface VillageCanvasProps {
   areas: readonly CVArea[];
   activeId: string | null;
   visited: readonly string[];
+  /** Signs stay below this line, in pixels from the top. */
+  signTop: number;
   onReady(scene: VillageScene): void;
   onProgress(done: number, total: number): void;
   onSiteClick(id: string): void;
@@ -16,9 +18,6 @@ export interface VillageCanvasProps {
   /** No WebGL2, the scene failed to build, or the graphics card dropped it. */
   onUnavailable(): void;
 }
-
-/** The sign of a tall landmark stays readable at the top edge when its roof is out of the picture. */
-const SIGN_TOP = 44;
 
 /** Shows the 3D village with a clickable name sign over every landmark. */
 export default function VillageCanvas(props: VillageCanvasProps) {
@@ -51,7 +50,8 @@ export default function VillageCanvas(props: VillageCanvasProps) {
       const sign = signs.current.get(id);
       if (!sign) return;
       sign.style.visibility = visible ? 'visible' : 'hidden';
-      if (visible) sign.style.transform = `translate(-50%, -100%) translate(${x}px, ${Math.max(y, SIGN_TOP)}px)`;
+      // The sign of a tall landmark stays readable at the top edge when its roof is out of the picture.
+      if (visible) sign.style.transform = `translate(-50%, -100%) translate(${x}px, ${Math.max(y, latest.current.signTop)}px)`;
     };
     const markHovered = (hovered: string | null) => {
       signs.current.forEach((sign, id) => sign.classList.toggle('hovered', id === hovered));
@@ -108,7 +108,8 @@ export default function VillageCanvas(props: VillageCanvasProps) {
           style={{ borderColor: area.accent }}
           onClick={() => onSiteClick(area.id)}
         >
-          {area.label}
+          {area.label.split(' ')[0]}
+          <span className="sign-rest">{area.label.slice(area.label.split(' ')[0].length)}</span>
         </button>
       ))}
     </div>

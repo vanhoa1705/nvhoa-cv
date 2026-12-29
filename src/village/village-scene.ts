@@ -3,14 +3,14 @@ import {
   ACESFilmicToneMapping, Color, DirectionalLight, Fog, HemisphereLight, PCFShadowMap, PerspectiveCamera, Scene, Vector3,
   WebGLRenderer
 } from 'three';
-import { CameraRig, rotateInput } from './camera-rig';
+import { CameraRig, framing, rotateInput } from './camera-rig';
 import { Character } from './character';
 import { SITES, STATIC_OBSTACLES, bridgeHeight } from './layout';
 import type { Vec2 } from './layout';
 import type { Walker } from './movement';
 import { NavGrid } from './navigation';
 import { Picker } from './picker';
-import { QUALITY, QualityGovernor } from './quality';
+import { QUALITY, QualityGovernor, pixelRatioFor } from './quality';
 import type { QualityLevel } from './quality';
 import { plantObstacles } from './scatter';
 import { Visitor } from './visitor';
@@ -30,6 +30,7 @@ export interface SceneEvents {
 }
 
 const SKY = '#cfe4e6';
+const HAZE = { near: 95, far: 230 };
 /** Trees within this distance cast full shadows; the rest use their light shape. */
 const SHADOW_RADIUS = 40;
 
@@ -45,6 +46,7 @@ const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 export class VillageScene {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
+  private readonly haze = new Fog(SKY, HAZE.near, HAZE.far);
   private readonly camera = new PerspectiveCamera(32, 1, 0.3, 500);
   private readonly projected = new Vector3();
   private readonly rig: CameraRig;
@@ -92,7 +94,7 @@ export class VillageScene {
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.scene.background = new Color(SKY);
-    this.scene.fog = new Fog(SKY, 95, 230);
+    this.scene.fog = this.haze;
     this.addLights();
     this.scene.add(this.character.group);
     this.rig = new CameraRig(this.camera, canvas, matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -102,9 +104,14 @@ export class VillageScene {
   resize(width: number, height: number, pixelRatio: number): void {
     if (this.disposed || width <= 0 || height <= 0) return;
     this.screen = { width, height, pixelRatio };
-    this.renderer.setPixelRatio(Math.min(pixelRatio, QUALITY[this.level].pixelRatio));
+    this.renderer.setPixelRatio(pixelRatioFor(this.level, width, height, pixelRatio));
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
+    const { fov, overview } = framing(this.camera.aspect);
+    this.camera.fov = fov;
+    // The haze starts behind the village, however far the overview steps back.
+    this.haze.near = HAZE.near * overview;
+    this.haze.far = HAZE.far * overview;
     this.camera.updateProjectionMatrix();
   }
 
@@ -209,7 +216,9 @@ export class VillageScene {
     const sun = new DirectionalLight('#ffe2b0', 3.6);
     sun.position.set(-48, 62, 30);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(4096, 4096);
+    // Phones have little graphics memory.
+    const shadowSize = matchMedia('(pointer: coarse)').matches ? 2048 : 4096;
+    sun.shadow.mapSize.set(shadowSize, shadowSize);
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.06;
     Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 58, bottom: -58, near: 1, far: 190 });

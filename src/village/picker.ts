@@ -12,6 +12,8 @@ export interface PickerEvents {
 
 /** A pointer that travels further than this turns the camera instead of clicking. */
 const DRAG_PIXELS = 5;
+/** A finger is never as still as a mouse. */
+const FINGER_DRAG_PIXELS = 12;
 
 /** Roofs reach this far beyond the walls. */
 const EAVES = 1.3;
@@ -50,6 +52,7 @@ export class Picker {
     canvas.addEventListener('pointermove', this.handleMove);
     canvas.addEventListener('pointerup', this.handleUp);
     canvas.addEventListener('pointerleave', this.handleLeave);
+    canvas.addEventListener('pointercancel', this.handleCancel);
   }
 
   /** Call once per frame: the landmark under a resting pointer changes when the camera moves. */
@@ -66,6 +69,7 @@ export class Picker {
     this.canvas.removeEventListener('pointermove', this.handleMove);
     this.canvas.removeEventListener('pointerup', this.handleUp);
     this.canvas.removeEventListener('pointerleave', this.handleLeave);
+    this.canvas.removeEventListener('pointercancel', this.handleCancel);
     for (const box of this.boxes) box.geometry.dispose();
   }
 
@@ -80,7 +84,9 @@ export class Picker {
   }
 
   private readonly handleDown = (event: PointerEvent): void => {
-    if (event.button === 0) this.pressed = { x: event.offsetX, y: event.offsetY };
+    // A second finger makes it a pinch.
+    if (!event.isPrimary) this.pressed = null;
+    else if (event.button === 0) this.pressed = { x: event.offsetX, y: event.offsetY };
   };
 
   private readonly handleMove = (event: PointerEvent): void => {
@@ -91,11 +97,17 @@ export class Picker {
     this.pointer = null;
   };
 
+  private readonly handleCancel = (): void => {
+    this.pressed = null;
+    this.pointer = null;
+  };
+
   private readonly handleUp = (event: PointerEvent): void => {
     const start = this.pressed;
     this.pressed = null;
     const end = { x: event.offsetX, y: event.offsetY };
-    if (!start || Math.hypot(end.x - start.x, end.y - start.y) > DRAG_PIXELS) return;
+    const slack = event.pointerType === 'touch' ? FINGER_DRAG_PIXELS : DRAG_PIXELS;
+    if (!start || Math.hypot(end.x - start.x, end.y - start.y) > slack) return;
     const id = this.siteAt(end);
     if (id) {
       this.events.onSite(id);
