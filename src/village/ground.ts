@@ -3,7 +3,7 @@ import { BufferGeometry, CircleGeometry, Float32BufferAttribute, PlaneGeometry }
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { STONE_BLOCKS } from './builder';
 import { ball, block, limb, paint } from './geometry';
-import { CANAL, PADDIES, POND, ROADS, YARD } from './layout';
+import { CANAL, PADDIES, POND, ROADS, YARD, YARD_HEIGHT, roadHeight } from './layout';
 import type { Road } from './layout';
 import { randomFrom } from './random';
 import { roadLine } from './roads';
@@ -44,8 +44,7 @@ function roadRibbon(road: Road, y: number): BufferGeometry {
 
 /** Every surface above the grass, one shape per material. */
 export function groundSurfaces(): Record<Surface, BufferGeometry> {
-  // Each road lies a few millimetres above the previous one, otherwise crossings flicker.
-  const ribbons = ROADS.map((road, i) => ({ surface: road.surface, g: roadRibbon(road, 0.034 + i * 0.004) }));
+  const ribbons = ROADS.map((road, i) => ({ surface: road.surface, g: roadRibbon(road, roadHeight(i)) }));
   const roads = (surface: Road['surface']) => mergeGeometries(ribbons.filter((r) => r.surface === surface).map((r) => r.g));
   const fields = PADDIES.map((p) => ({ ripe: p.ripe, g: flat(p.width, p.depth, p.x, 0.07, p.z) }));
   const pond = new CircleGeometry(POND.radius - 0.1, 48, Math.PI, Math.PI).rotateX(-Math.PI / 2);
@@ -54,7 +53,7 @@ export function groundSurfaces(): Record<Surface, BufferGeometry> {
   return {
     dirt: mapToGround(roads('dirt'), 1),
     stone: mapToGround(roads('stone'), 0.24),
-    brick: mapToGround(flat(YARD.width, YARD.depth, YARD.x, 0.075, YARD.z), 0.3),
+    brick: mapToGround(flat(YARD.width, YARD.depth, YARD.x, YARD_HEIGHT, YARD.z), 0.3),
     water: mapToGround(mergeGeometries([pond.translate(POND.x, 0.06, POND.z), canal, ...flooded]), 0.14),
     paddy: mapToGround(mergeGeometries(fields.filter((f) => f.ripe).map((f) => f.g)), 1)
   };

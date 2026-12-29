@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { AreaList, LEVEL_NAMES } from './Hud';
+import { AreaList, ArrowPad, LEVEL_NAMES } from './Hud';
 import type { HudProps } from './Hud';
 
 type Sheet = 'menu' | 'map';
@@ -8,7 +8,8 @@ type Sheet = 'menu' | 'map';
 interface MobileHudProps
   extends Pick<
     HudProps,
-    'heroCopy' | 'sections' | 'companies' | 'activeId' | 'visited' | 'sceneReady' | 'overview' | 'quality' | 'autoQuality'
+    | 'heroCopy' | 'sections' | 'companies' | 'activeId' | 'visited' | 'sceneReady' | 'overview' | 'quality' | 'autoQuality'
+    | 'onArrowDown' | 'onArrowUp'
   > {
   /** One line about what is going on; hidden behind an open sheet. */
   toast: ReactNode;
@@ -39,6 +40,11 @@ export default function MobileHud(props: MobileHudProps) {
         <p>{heroCopy.subtitle}</p>
       </header>
       <div className="phone-bottom">
+        {shown === null && !overview && (
+          <div className="phone-pad">
+            <ArrowPad onArrowDown={props.onArrowDown} onArrowUp={props.onArrowUp} />
+          </div>
+        )}
         {(shown === null || !sceneReady) && props.toast}
         {shown === 'menu' && (
           <nav className="card phone-sheet" id="phone-sheet" aria-label="CV sections">

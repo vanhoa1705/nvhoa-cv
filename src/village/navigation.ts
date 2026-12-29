@@ -1,4 +1,4 @@
-import { BOUNDS, ROADS, SPAWN } from './layout';
+import { BOUNDS, ROADS, SPAWN, distanceToSegment } from './layout';
 import type { Obstacle, Vec2 } from './layout';
 
 const CELL = 0.5;
@@ -11,6 +11,19 @@ const NEIGHBOURS = [
   [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]
 ] as const;
 
+/** Metres from a point to an obstacle; 0 inside. */
+export function gapTo(o: Obstacle, p: Vec2): number {
+  const dx = p.x - o.x;
+  const dz = p.z - o.z;
+  if (o.kind === 'circle') return Math.max(0, Math.hypot(dx, dz) - o.radius);
+  const cos = Math.cos(o.facing);
+  const sin = Math.sin(o.facing);
+  return Math.hypot(
+    Math.max(0, Math.abs(dx * cos - dz * sin) - o.halfWidth),
+    Math.max(0, Math.abs(dx * sin + dz * cos) - o.halfDepth)
+  );
+}
+
 function blocks(o: Obstacle, p: Vec2): boolean {
   const dx = p.x - o.x;
   const dz = p.z - o.z;
@@ -20,13 +33,6 @@ function blocks(o: Obstacle, p: Vec2): boolean {
   return (
     Math.abs(dx * cos - dz * sin) < o.halfWidth + BODY_RADIUS && Math.abs(dx * sin + dz * cos) < o.halfDepth + BODY_RADIUS
   );
-}
-
-function distanceToSegment(p: Vec2, a: Vec2, b: Vec2): number {
-  const dx = b.x - a.x;
-  const dz = b.z - a.z;
-  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)));
-  return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t);
 }
 
 const centerOf = (cell: number): Vec2 => ({

@@ -20,10 +20,10 @@ export function pixelRatioFor(level: QualityLevel, width: number, height: number
   return Math.min(screenRatio, QUALITY[level].pixelRatio * sharpness);
 }
 
-/** While only the water drifts, this many milliseconds between two pictures look as smooth as every frame. */
-const QUIET_MS = 50;
+/** While only the water drifts and animals stroll, this many milliseconds between two pictures look smooth: every second frame. */
+const QUIET_MS = 30;
 
-/** Saves battery and heat: a still village is drawn rarely, and behind a popup not at all. */
+/** Saves battery and heat: a village without the visitor's doing is drawn half as often, and behind a popup not at all. */
 export function needsDrawing({ changed, paused, sinceDrawn }: { changed: boolean; paused: boolean; sinceDrawn: number }): boolean {
   return changed || (!paused && sinceDrawn >= QUIET_MS);
 }

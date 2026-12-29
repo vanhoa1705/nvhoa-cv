@@ -37,6 +37,30 @@ export interface HudProps {
   onArrowUp(code: string): void;
 }
 
+/** Four arrows that walk the visitor for as long as they are held. */
+export function ArrowPad({ onArrowDown, onArrowUp }: Pick<HudProps, 'onArrowDown' | 'onArrowUp'>) {
+  return (
+    <div className="dpad-grid">
+      {ARROWS.map(({ code, label, name }) => (
+        <button
+          key={code}
+          type="button"
+          className={`dpad-btn ${code}`}
+          aria-label={name}
+          onPointerDown={() => onArrowDown(code)}
+          onPointerUp={() => onArrowUp(code)}
+          onPointerLeave={() => onArrowUp(code)}
+          onPointerCancel={() => onArrowUp(code)}
+          // A long press must not open the menu of the browser.
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function AreaList({
   title,
   areas,
@@ -136,22 +160,7 @@ export default function Hud(props: HudProps) {
                 ?
               </button>
             </div>
-            <div className="dpad-grid">
-              {ARROWS.map(({ code, label, name }) => (
-                <button
-                  key={code}
-                  type="button"
-                  className={`dpad-btn ${code}`}
-                  aria-label={name}
-                  onPointerDown={() => props.onArrowDown(code)}
-                  onPointerUp={() => props.onArrowUp(code)}
-                  onPointerLeave={() => props.onArrowUp(code)}
-                  onPointerCancel={() => props.onArrowUp(code)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <ArrowPad onArrowDown={props.onArrowDown} onArrowUp={props.onArrowUp} />
           </div>
         </div>
       )}

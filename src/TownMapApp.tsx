@@ -83,6 +83,16 @@ export default function TownMapApp() {
 
   const steer = useCallback(() => scene?.setInput(keys.direction()), [scene, keys]);
 
+  const holdArrow = (code: string) => {
+    if (locked) return;
+    keys.press(code);
+    steer();
+  };
+  const releaseArrow = (code: string) => {
+    keys.release(code);
+    steer();
+  };
+
   const openArea = (id: string) => {
     dispatch({ type: 'open', id });
     scene?.standAt(id);
@@ -188,7 +198,7 @@ export default function TownMapApp() {
     };
   }, [keys, steer]);
 
-  const welcomeTip = mobile ? 'Tap a building or the ground to walk there.' : 'Click a landmark or walk around with WASD.';
+  const welcomeTip = mobile ? 'Tap a place or hold an arrow to walk.' : 'Click a landmark, or walk with WASD or the arrows.';
   const status = !locked && (
     <div className="toast" role="status">
       {hasScene ? toast ?? welcomeTip : NO_SCENE}
@@ -236,6 +246,8 @@ export default function TownMapApp() {
             onOpenArea={openArea}
             onToggleView={toggleView}
             onNextQuality={() => chooseQuality(nextLevel(quality))}
+            onArrowDown={holdArrow}
+            onArrowUp={releaseArrow}
           />
         )}
         {(scene || !hasScene) && !mobile && (
@@ -259,15 +271,8 @@ export default function TownMapApp() {
               onToggleOpen={() => setHudOpen((current) => !current)}
               onToggleView={toggleView}
               onNextQuality={() => chooseQuality(nextLevel(quality))}
-              onArrowDown={(code) => {
-                if (locked) return;
-                keys.press(code);
-                steer();
-              }}
-              onArrowUp={(code) => {
-                keys.release(code);
-                steer();
-              }}
+              onArrowDown={holdArrow}
+              onArrowUp={releaseArrow}
             />
             {status}
           </div>

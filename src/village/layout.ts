@@ -116,6 +116,26 @@ export const WELL: Vec2 = { x: 9, z: 3.5 };
 export const BANYAN: Vec2 = { x: -14.5, z: 1 };
 /** Brick yard in front of the communal house. */
 export const YARD = { x: 0, z: 6, width: 15, depth: 11 };
+/** Height of the brick yard and of each road; every road lies a little above the one before, or crossings flicker. */
+export const YARD_HEIGHT = 0.075;
+export const roadHeight = (road: number): number => 0.034 + road * 0.004;
+
+export function distanceToSegment(p: Vec2, a: Vec2, b: Vec2): number {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t);
+}
+
+/** Height of the grass, road or yard at a place on land. */
+export function groundHeight(p: Vec2): number {
+  let height = Math.abs(p.x - YARD.x) < YARD.width / 2 && Math.abs(p.z - YARD.z) < YARD.depth / 2 ? YARD_HEIGHT : 0;
+  ROADS.forEach(({ points: line, width }, i) => {
+    if (line.some((b, k) => k > 0 && distanceToSegment(p, line[k - 1], b) < width / 2)) height = Math.max(height, roadHeight(i));
+  });
+  return height;
+}
+
 /** Half-moon pond: the straight side faces the yard. */
 export const POND = { x: 0, z: 14.2, radius: 6.1 };
 export const CANAL = { z: 39.5, halfWidth: 2.5, bridgeHalfWidth: 1.65 };
