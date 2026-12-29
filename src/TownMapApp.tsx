@@ -11,6 +11,7 @@ import Minimap from './town-map/Minimap';
 import Panel from './town-map/Panel';
 import { INITIAL_FLOW, areaFlow } from './town-map/area-flow';
 import { useDialogFocus } from './town-map/use-dialog-focus';
+import type { Vec2 } from './village/layout';
 import { KeyState } from './village/movement';
 import { nextLevel, readStoredLevel, storeLevel } from './village/quality';
 import type { QualityLevel } from './village/quality';
@@ -43,6 +44,8 @@ const PHONE = '(max-width: 820px), (pointer: coarse) and (max-height: 500px)';
 type Screen = 'unknown' | 'mobile' | 'desktop';
 const SIGN_TOP = { mobile: 128, desktop: 44 };
 
+const STANDING: Vec2 = { x: 0, z: 0 };
+
 const browserStorage = () => window.localStorage;
 const areaById = (id: string | null) => AREAS.find((area) => area.id === id) ?? null;
 const isCompany = (area: CVArea | null): area is CVCompany => area !== null && 'projects' in area;
@@ -72,6 +75,7 @@ export default function TownMapApp() {
   const [quality, setQuality] = useState<QualityLevel>('high');
   const [autoQuality, setAutoQuality] = useState(true);
   const [keys] = useState(() => new KeyState());
+  const stick = useRef(STANDING);
 
   const active = areaById(flow.active);
   const pending = areaById(flow.pending);
@@ -81,7 +85,10 @@ export default function TownMapApp() {
   const mobile = screen === 'mobile';
   const { background, target } = useDialogFocus(active?.id ?? (pending && `enter-${pending.id}`));
 
-  const steer = useCallback(() => scene?.setInput(keys.direction()), [scene, keys]);
+  const steer = useCallback(() => {
+    const { x, z } = stick.current;
+    scene?.setInput(x !== 0 || z !== 0 ? stick.current : keys.direction());
+  }, [scene, keys]);
 
   const holdArrow = (code: string) => {
     if (locked) return;
@@ -90,6 +97,11 @@ export default function TownMapApp() {
   };
   const releaseArrow = (code: string) => {
     keys.release(code);
+    steer();
+  };
+  /** Phones walk with a stick instead of the arrows. */
+  const pullStick = (direction: Vec2) => {
+    stick.current = locked ? STANDING : direction;
     steer();
   };
 
@@ -136,7 +148,10 @@ export default function TownMapApp() {
   };
 
   useEffect(() => {
-    if (locked) keys.clear();
+    if (locked) {
+      keys.clear();
+      stick.current = STANDING;
+    }
     steer();
     scene?.setPaused(locked);
   }, [scene, locked, keys, steer]);
@@ -186,6 +201,7 @@ export default function TownMapApp() {
     // Keys released in another window never report back.
     const stop = () => {
       keys.clear();
+      stick.current = STANDING;
       steer();
     };
     window.addEventListener('keydown', down);
@@ -198,7 +214,7 @@ export default function TownMapApp() {
     };
   }, [keys, steer]);
 
-  const welcomeTip = mobile ? 'Tap a place or hold an arrow to walk.' : 'Click a landmark, or walk with WASD or the arrows.';
+  const welcomeTip = mobile ? 'Tap a place or pull the stick to walk.' : 'Click a landmark, or walk with WASD or the arrows.';
   const status = !locked && (
     <div className="toast" role="status">
       {hasScene ? toast ?? welcomeTip : NO_SCENE}
@@ -246,8 +262,7 @@ export default function TownMapApp() {
             onOpenArea={openArea}
             onToggleView={toggleView}
             onNextQuality={() => chooseQuality(nextLevel(quality))}
-            onArrowDown={holdArrow}
-            onArrowUp={releaseArrow}
+            onStick={pullStick}
           />
         )}
         {(scene || !hasScene) && !mobile && (

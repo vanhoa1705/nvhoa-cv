@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SITES, SPAWN, STATIC_OBSTACLES, doorOf } from '../../src/village/layout';
 import type { Vec2 } from '../../src/village/layout';
-import { KeyState, stepWalker } from '../../src/village/movement';
+import { KeyState, stepWalker, stickInput } from '../../src/village/movement';
 import type { Walker } from '../../src/village/movement';
 import { NavGrid } from '../../src/village/navigation';
 import { distance } from './helpers';
@@ -83,5 +83,23 @@ describe('KeyState', () => {
     keys.press('KeyW');
     keys.clear();
     expect(length(keys)).toBe(0);
+  });
+});
+
+describe('stickInput', () => {
+  it('ignores a finger resting near the middle', () => {
+    expect(stickInput(0.1, -0.1)).toEqual({ x: 0, z: 0 });
+  });
+
+  it('keeps the direction and walks faster the further it is pulled', () => {
+    const [near, far] = [stickInput(0.3, 0.3), stickInput(0.45, 0.45)];
+    expect(near.x).toBeCloseTo(near.z);
+    expect(far.x).toBeGreaterThan(near.x);
+  });
+
+  it('never goes beyond full speed, however far the finger slides', () => {
+    const { x, z } = stickInput(5, -3);
+    expect(Math.hypot(x, z)).toBeCloseTo(1);
+    expect(z / x).toBeCloseTo(-0.6);
   });
 });
