@@ -1,6 +1,8 @@
 /** Hens and roosters: a clay body covered with rows of real feathers. They look towards +Z. */
-import { BufferGeometry, CircleGeometry, Color, MathUtils, Matrix4, Vector3 } from 'three';
-import type { Builder } from './builder';
+import { CircleGeometry, Color, MathUtils, Matrix4, Vector3 } from 'three';
+import type { Bone, BufferGeometry } from 'three';
+import { pin } from './animal-rig';
+import type { AnimalModel, Joint, Mood, Pull } from './animal-rig';
 import { egg, SIDES, stick } from './character-shapes';
 import { Clay, joined, lines } from './clay';
 import { geometryFrom, limb } from './geometry';
@@ -9,7 +11,6 @@ import { randomFrom } from './random';
 import type { Random } from './random';
 
 export type Feathers = 'white' | 'red' | 'gold';
-export type Pose = 'standing' | 'pecking';
 
 interface Plumage {
   body: string;
@@ -29,23 +30,30 @@ const SHANK = '#d8a03c';
 const BEAK = '#d9a441';
 
 /** Where the neck starts and the head is, and how far the head looks down. */
-const POSES: Record<Pose, { neck: Point; head: Point; nod: number }> = {
-  standing: { neck: [0, 0.35, 0.1], head: [0, 0.545, 0.165], nod: 0.08 },
-  pecking: { neck: [0, 0.3, 0.13], head: [0, 0.13, 0.33], nod: 1.05 }
-};
+const FROM: Point = [0, 0.35, 0.1];
+const HEAD: Point = [0, 0.545, 0.165];
+const NOD = 0.08;
+
+const [TRUNK, NECK, THROAT, SKULL, LEGS] = [0, 1, 2, 3, 4];
+const JOINTS: readonly Joint[] = [
+  { at: [0, 0.23, 0] },
+  { at: [0, 0.34, 0.07], parent: TRUNK },
+  { at: [0, 0.44, 0.115], parent: NECK },
+  { at: [0, 0.52, 0.145], parent: THROAT },
+  ...SIDES.map((side): Joint => ({ at: [side * 0.056, 0.21, 0] }))
+];
 
 const point = ({ x, y, z }: Vector3): Point => [x, y, z];
 
-function body({ body, breast, neck }: Plumage, pose: Pose, rooster: boolean): Clay {
-  const { neck: from, head } = POSES[pose];
-  const mid: Point = [0, MathUtils.lerp(from[1], head[1], 0.55), MathUtils.lerp(from[2], head[2], pose === 'standing' ? 0.35 : 0.62)];
+function body({ body, breast, neck }: Plumage, rooster: boolean): Clay {
+  const mid: Point = [0, MathUtils.lerp(FROM[1], HEAD[1], 0.55), MathUtils.lerp(FROM[2], HEAD[2], 0.35)];
   return new Clay()
     .egg([0, 0.295, -0.02], [0.112, 0.112, 0.165], body, 0.03, -0.12)
     .egg([0, 0.285, 0.075], [0.096, 0.105, 0.095], breast, 0.06)
     .egg([0, 0.35, -0.14], [0.062, 0.062, 0.1], body, 0.06, -0.6)
-    .bone(from, mid, rooster ? 0.08 : 0.072, rooster ? 0.052 : 0.044, neck, 0.06)
-    .bone(mid, head, rooster ? 0.05 : 0.042, 0.03, neck, 0.03)
-    .egg(head, [0.031, 0.033, 0.04], neck, 0.012, POSES[pose].nod);
+    .bone(FROM, mid, rooster ? 0.08 : 0.072, rooster ? 0.052 : 0.044, neck, 0.06)
+    .bone(mid, HEAD, rooster ? 0.05 : 0.042, 0.03, neck, 0.03)
+    .egg(HEAD, [0.031, 0.033, 0.04], neck, 0.012, NOD);
 }
 
 interface Feather {
@@ -86,7 +94,7 @@ function feather(clay: Clay, root: Vector3, flow: Point, style: Feather, rand: R
 }
 
 /** Feathers in shifted rows over breast, back and neck. */
-function coat(clay: Clay, look: Plumage, pose: Pose, rooster: boolean, rand: Random): BufferGeometry[] {
+function coat(clay: Clay, look: Plumage, rooster: boolean, rand: Random): BufferGeometry[] {
   const out: BufferGeometry[] = [];
   for (let row = 0; row < 7; row++) {
     const z = 0.125 - row * 0.045;
@@ -100,12 +108,11 @@ function coat(clay: Clay, look: Plumage, pose: Pose, rooster: boolean, rand: Ran
     }
   }
   // Neck feathers are narrow and hang over the shoulders.
-  const { neck, head } = POSES[pose];
   const rows = 5;
   for (let row = 0; row < rows; row++) {
     const t = 0.02 + (row / (rows - 1)) * 0.72;
-    const axis: Point = [0, MathUtils.lerp(neck[1], head[1], t), MathUtils.lerp(neck[2], head[2], t)];
-    const down: Point = [0, neck[1] - head[1], neck[2] - head[2] - 0.04];
+    const axis: Point = [0, MathUtils.lerp(FROM[1], HEAD[1], t), MathUtils.lerp(FROM[2], HEAD[2], t)];
+    const down: Point = [0, FROM[1] - HEAD[1], FROM[2] - HEAD[2] - 0.04];
     for (let k = 0; k < 10; k++) {
       const angle = ((k + (row % 2) / 2) / 10) * Math.PI * 2;
       const across = new Vector3(0, -down[2], down[1]).normalize().multiplyScalar(Math.cos(angle));
@@ -193,9 +200,8 @@ function tail(look: Plumage, rooster: boolean): BufferGeometry[] {
 }
 
 /** Comb, face, eyes, beak and wattles, built around the middle of the head and then moved there. */
-function face(clay: Clay, pose: Pose, rooster: boolean): BufferGeometry[] {
-  const { head, nod } = POSES[pose];
-  const place = new Matrix4().makeRotationX(nod).setPosition(...head);
+function face(clay: Clay, rooster: boolean): BufferGeometry[] {
+  const place = new Matrix4().makeRotationX(NOD).setPosition(...HEAD);
   const loose: BufferGeometry[] = [
     limb([0, 0.002, 0.03], [0, -0.012, 0.074], 0.0145, 0.001, { sides: 7, segments: 3, bend: [0, 0.005, 0] }, BEAK),
     limb([0, -0.01, 0.028], [0, -0.015, 0.058], 0.01, 0.001, { sides: 6, segments: 1 }, '#b98530')
@@ -232,7 +238,7 @@ function face(clay: Clay, pose: Pose, rooster: boolean): BufferGeometry[] {
 function legs({ body }: Plumage): BufferGeometry[] {
   const rod = (from: Point, to: Point, r0: number, r1: number, sides = 5) =>
     limb(from, to, r0, r1, { sides, segments: 1, closed: r1 > 0.004 }, SHANK);
-  return SIDES.flatMap((side) => {
+  return SIDES.flatMap((side, i) => {
     const x = side * 0.06;
     const z = side * 0.014;
     const heel: Point = [x, 0.016, z + 0.004];
@@ -241,42 +247,66 @@ function legs({ body }: Plumage): BufferGeometry[] {
       return rod(heel, [x + Math.sin(angle) * reach, 0.005, heel[2] + Math.cos(angle) * reach], 0.0085, 0.004, 4);
     });
     const thigh = limb([side * 0.054, 0.25, 0.004], [side * 0.058, 0.145, -0.012], 0.047, 0.015, { sides: 7, segments: 2, bend: [0, 0, 0.006] }, body);
-    return [thigh, rod([side * 0.058, 0.165, -0.012], heel, 0.0105, 0.0085, 5), ...toes, rod(heel, [x, 0.006, z - 0.032], 0.008, 0.003, 4)];
+    const parts = [thigh, rod([side * 0.058, 0.165, -0.012], heel, 0.0105, 0.0085, 5), ...toes, rod(heel, [x, 0.006, z - 0.032], 0.008, 0.003, 4)];
+    return parts.map((part) => pin(part, LEGS + i));
   });
 }
 
-function makeHen(feathers: Feathers, pose: Pose): BufferGeometry {
+/** The neck bends in three places; everything behind it follows the trunk. */
+function pull(_x: number, y: number, z: number): Pull {
+  const { smoothstep } = MathUtils;
+  const [dy, dz] = [HEAD[1] - FROM[1], HEAD[2] - FROM[2]];
+  const t = ((y - FROM[1]) * dy + (z - FROM[2]) * dz) / (dy * dy + dz * dz);
+  const neck = smoothstep(t, -0.25, 0.3) * smoothstep(z, -0.03, 0.06);
+  const throat = smoothstep(t, 0.25, 0.7);
+  const skull = smoothstep(t, 0.72, 0.95);
+  return [
+    [TRUNK, 1 - neck], [NECK, neck * (1 - throat)], [THROAT, neck * throat * (1 - skull)], [SKULL, neck * throat * skull]
+  ];
+}
+
+function makeHen(feathers: Feathers): BufferGeometry {
   const look = PLUMAGE[feathers];
   const rooster = feathers === 'red';
-  const clay = body(look, pose, rooster);
-  const rand = randomFrom(feathers.length * 7 + pose.length);
-  const { head } = POSES[pose];
-  const standing = pose === 'standing';
+  const clay = body(look, rooster);
+  const rand = randomFrom(feathers.length * 7);
   const skin = clay.skin(
     [
       lines([-0.13, 0.045], [-0.04, 0.016], [0.04, 0.045], [0.13, 0]),
-      standing ? lines([0.12, 0.042], [0.48, 0.016], [0.6, 0]) : lines([0.06, 0.017], [0.19, 0.042], [0.44, 0]),
-      standing ? lines([-0.25, 0.045], [0.1, 0.017], [0.22, 0]) : lines([-0.25, 0.045], [0.26, 0.017], [head[2] + 0.06, 0])
+      lines([0.12, 0.042], [0.48, 0.016], [0.6, 0]),
+      lines([-0.25, 0.045], [0.1, 0.017], [0.22, 0])
     ],
     undefined,
     0.012
   );
   return joined([
-    skin,
-    ...coat(clay, look, pose, rooster, rand),
-    ...SIDES.flatMap((side) => wing(look, side, rand)),
-    ...tail(look, rooster),
-    ...face(clay, pose, rooster),
+    ...[skin, ...coat(clay, look, rooster, rand)].map((part) => pin(part, pull)),
+    ...[...SIDES.flatMap((side) => wing(look, side, rand)), ...tail(look, rooster)].map((part) => pin(part, TRUNK)),
+    ...face(clay, rooster).map((part) => pin(part, SKULL)),
     ...legs(look)
   ]);
 }
 
-const made = new Map<string, BufferGeometry>();
+function pose(joints: readonly Bone[], { phase, gait, eat, time }: Mood): void {
+  SIDES.forEach((_, i) => {
+    const turn = phase + i * Math.PI;
+    joints[LEGS + i].rotation.x = -0.5 * gait * Math.sin(turn);
+    joints[LEGS + i].position.y += 0.025 * gait * Math.max(0, Math.cos(turn));
+  });
+  // A few quick pecks, then a look around.
+  const round = (time * 0.32) % 1;
+  const down = eat * MathUtils.smoothstep(round, 0, 0.08) * (1 - MathUtils.smoothstep(round, 0.62, 0.7));
+  const peck = down * (0.88 + 0.12 * Math.sin(time * 15));
+  const bob = 0.16 * gait * Math.sin(phase * 2);
+  joints[TRUNK].rotation.x = 0.6 * peck;
+  joints[NECK].rotation.x = 1.15 * peck + bob;
+  joints[THROAT].rotation.x = 0.8 * peck;
+  joints[SKULL].rotation.x = -0.95 * peck - bob;
+  // Birds turn their heads in jerks.
+  const look = Math.sin(Math.floor(time * 0.8) * 2.4);
+  const last = Math.sin((Math.floor(time * 0.8) - 1) * 2.4);
+  joints[SKULL].rotation.y = 0.6 * (1 - peck) * (1 - gait) * MathUtils.lerp(last, look, MathUtils.smoothstep((time * 0.8) % 1, 0, 0.12));
+}
 
 /** A hen, or a rooster when the feathers are red. */
-export function hen(b: Builder, feathers: Feathers, pose: Pose): void {
-  const key = `${feathers} ${pose}`;
-  const shape = made.get(key) ?? makeHen(feathers, pose);
-  made.set(key, shape);
-  b.add(shape);
-}
+export const henModel = (feathers: Feathers): AnimalModel => ({ shape: makeHen(feathers), joints: JOINTS, pose, steps: 16 });

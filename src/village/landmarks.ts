@@ -4,11 +4,8 @@ import {
   Builder, DARK_WOOD, GOLD, MORTAR, RED_WOOD, STONE, STONE_BLOCKS, TILE_COLORS, WOOD, emptyStructure
 } from './builder';
 import type { Structure } from './builder';
-import { buffalo } from './buffalo';
 import { hall, hut, tower } from './buildings';
 import { ball, lathe, paint } from './geometry';
-import { hen } from './hen';
-import type { Feathers } from './hen';
 import { CANAL, FENCES, GATE, HUTS, SITES, WELL, bridgeHeight, siteById } from './layout';
 import { LANTERN, anvil, drum, lantern, lotusBud, pearl, ridgeDragon, turtleStele, urn } from './props';
 import { pick, randomFrom } from './random';
@@ -187,20 +184,6 @@ function placed(x: number, z: number, facing: number, scale = 1): Matrix4 {
   return new Matrix4().makeRotationY(facing).scale(new Vector3(scale, scale, scale)).setPosition(x, 0, z);
 }
 
-const HEN_YARDS = [[-20, -9.5], [20, -2.8], [-13, 28.5], [20, 26], [-28, 17.5]] as const;
-
-const FLOCK: readonly Feathers[] = ['white', 'red', 'gold'];
-
-function animals(b: Builder): void {
-  for (let i = 0; i < 12; i++) {
-    const [x, z] = HEN_YARDS[i % HEN_YARDS.length];
-    const spot = placed(x + b.rand(-1.6, 1.6), z + b.rand(-1, 1), b.rand(0, Math.PI * 2), b.rand(0.9, 1.2));
-    hen(b.child(spot), FLOCK[i % FLOCK.length], i % 4 === 2 ? 'pecking' : 'standing');
-  }
-  buffalo(b.child(placed(12, 47.5, 0.6, 1.1)));
-  buffalo(b.child(placed(-31, 47, 2, 1.1)));
-}
-
 function buildLandmark(id: string, out: Structure, matrix: Matrix4): void {
   const build = LANDMARKS[id];
   if (!build) throw new Error(`No building for landmark "${id}"`);
@@ -224,7 +207,6 @@ export function structureSteps(out: Structure): (() => void)[] {
     () => gate(at(placed(GATE.x, GATE.z, 0))),
     () => bridge(at(placed(0, CANAL.z, 0))),
     () => well(at(placed(WELL.x, WELL.z, 0))),
-    () => fences(at(new Matrix4())),
-    () => animals(at(new Matrix4()))
+    () => fences(at(new Matrix4()))
   ];
 }

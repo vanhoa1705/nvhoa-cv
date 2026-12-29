@@ -1,10 +1,12 @@
 /**
  * Water buffalo of the swamp kind, modelled in clay after photos: the broad flat face hangs steeply down, lower than the
  * withers; the muzzle is square, the ears are as long as the face is wide, and the horns form a crescent.
- * It looks towards +Z and stands mid-step.
+ * It looks towards +Z.
  */
-import { BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, MathUtils, Vector3 } from 'three';
-import type { Builder } from './builder';
+import { CatmullRomCurve3, CircleGeometry, Color, MathUtils, Vector3 } from 'three';
+import type { Bone, BufferGeometry } from 'three';
+import { pin } from './animal-rig';
+import type { AnimalModel, Joint, Mood, Pull } from './animal-rig';
 import { egg, SIDES, stick } from './character-shapes';
 import { Clay, joined, lines } from './clay';
 import { geometryFrom, limb, paint, sweep } from './geometry';
@@ -19,9 +21,24 @@ const LIP = '#8f857b';
 const HORN = '#7a7168';
 const HOOF = '#26211f';
 
-/** Where each foot stands: a slow step. */
-const FRONT_STEP = [0.12, -0.1];
-const BACK_STEP = [-0.12, 0.1];
+/** Middle of the front and the hind feet. */
+const FRONT = 0.44;
+const BACK = -0.88;
+
+/** Joints: neck, tail, then hip and knee of each leg. */
+const [NECK, TAIL, HIPS, KNEES] = [0, 1, 2, 6];
+const LEGS = SIDES.flatMap((side) => [
+  { hip: [side * 0.25, 0.9, 0.42], knee: [side * 0.22, 0.45, 0.45] },
+  { hip: [side * 0.25, 0.92, -0.82], knee: [side * 0.23, 0.47, -0.98] }
+] as const);
+const TRUNK = 10;
+const JOINTS: readonly Joint[] = [
+  { at: [0, 1.12, 0.62] },
+  { at: [0, 1.22, -1.09] },
+  ...LEGS.map(({ hip }) => ({ at: hip })),
+  ...LEGS.map(({ knee }, i) => ({ at: knee, parent: HIPS + i })),
+  { at: [0, 0, 0] }
+];
 
 /** The face hangs this far below the horizon. */
 const HANG = 0.97;
@@ -74,23 +91,21 @@ function body(): Clay {
     .bone([0, 1.32, 0.5], [0, 1.28, 1.0], 0.1, 0.09, HIDE, 0.14)
     .egg([0, 0.89, 0.8], [0.09, 0.1, 0.2], PALE, 0.12, -0.2);
   addHead(clay);
-  SIDES.forEach((side, i) => {
-    const front = 0.44 + FRONT_STEP[i];
-    const back = -0.86 + BACK_STEP[i];
+  SIDES.forEach((side) => {
     clay
       // Front leg: shoulder blade, upper arm, knee, shank, fetlock.
       .egg([side * 0.27, 1.02, 0.4], [0.12, 0.31, 0.19], HIDE, 0.09, -0.2)
-      .bone([side * 0.25, 0.83, 0.44], [side * 0.22, 0.45, 0.45 + FRONT_STEP[i] * 0.5], 0.13, 0.076, HIDE, 0.08)
-      .egg([side * 0.22, 0.44, 0.46 + FRONT_STEP[i] * 0.5], [0.08, 0.085, 0.084], HIDE, 0.05)
-      .bone([side * 0.22, 0.4, 0.45 + FRONT_STEP[i] * 0.5], [side * 0.22, 0.17, front], 0.064, 0.056, PALE, 0.04)
-      .egg([side * 0.22, 0.13, front + 0.015], [0.074, 0.05, 0.082], PALE, 0.04)
+      .bone([side * 0.25, 0.83, 0.44], [side * 0.22, 0.45, 0.45], 0.13, 0.076, HIDE, 0.08)
+      .egg([side * 0.22, 0.44, 0.46], [0.08, 0.085, 0.084], HIDE, 0.05)
+      .bone([side * 0.22, 0.4, 0.45], [side * 0.22, 0.17, FRONT], 0.064, 0.056, PALE, 0.04)
+      .egg([side * 0.22, 0.13, FRONT + 0.015], [0.074, 0.05, 0.082], PALE, 0.04)
       // Hind leg: hip bone, thigh, hock, shank, fetlock.
       .egg([side * 0.24, 1.28, -0.62], [0.09, 0.06, 0.1], HIDE, 0.13)
       .egg([side * 0.25, 0.92, -0.8], [0.14, 0.33, 0.25], HIDE, 0.1, 0.15)
-      .bone([side * 0.25, 0.76, -0.82], [side * 0.23, 0.48, -0.98 + BACK_STEP[i] * 0.6], 0.145, 0.072, HIDE, 0.09)
-      .egg([side * 0.23, 0.46, -1.0 + BACK_STEP[i] * 0.6], [0.062, 0.085, 0.078], HIDE, 0.05)
-      .bone([side * 0.23, 0.42, -0.97 + BACK_STEP[i] * 0.6], [side * 0.23, 0.17, back], 0.062, 0.056, PALE, 0.04)
-      .egg([side * 0.23, 0.13, back + 0.015], [0.074, 0.05, 0.082], PALE, 0.04);
+      .bone([side * 0.25, 0.76, -0.82], [side * 0.23, 0.48, -0.98], 0.145, 0.072, HIDE, 0.09)
+      .egg([side * 0.23, 0.46, -1.0], [0.062, 0.085, 0.078], HIDE, 0.05)
+      .bone([side * 0.23, 0.42, -0.97], [side * 0.23, 0.17, BACK], 0.062, 0.056, PALE, 0.04)
+      .egg([side * 0.23, 0.13, BACK + 0.015], [0.074, 0.05, 0.082], PALE, 0.04);
   });
   return clay;
 }
@@ -101,24 +116,17 @@ function hide(color: Color, at: Vector3, normal: Vector3): void {
   color.multiplyScalar(1 + 0.12 * blotch + 0.1 * Math.max(0, normal.y));
 }
 
-/** The head looks a little aside. Only the neck bends; the head turns as one piece, or the face would be skewed. */
-function turnHead(g: BufferGeometry): BufferGeometry {
-  const pivot = 0.7;
-  const spot = new Vector3();
-  const up = new Vector3(0, 1, 0);
-  const position = g.getAttribute('position');
-  const normal = g.getAttribute('normal');
-  for (let i = 0; i < position.count; i++) {
-    spot.fromBufferAttribute(position, i);
-    const angle = 0.28 * MathUtils.smoothstep(spot.z, 0.5, 0.95);
-    if (!angle) continue;
-    spot.z -= pivot;
-    spot.applyAxisAngle(up, angle);
-    position.setXYZ(i, spot.x, spot.y, spot.z + pivot);
-    spot.fromBufferAttribute(normal, i).applyAxisAngle(up, angle);
-    normal.setXYZ(i, spot.x, spot.y, spot.z);
-  }
-  return g;
+/** Shares of the joints in the skin at a place: legs give way to the trunk above, the neck bends behind the head. */
+function pull(x: number, y: number, z: number): Pull {
+  const { smoothstep } = MathUtils;
+  const hind = z < 0;
+  const leg = (x < 0 ? 0 : 2) + (hind ? 1 : 0);
+  const [middle, reach, top] = hind ? [-0.88, 0.36, 1.1] : [0.44, 0.3, 0.98];
+  const apart = Math.max(smoothstep(Math.abs(x), 0.05, 0.16), 1 - smoothstep(y, 0.36, 0.46));
+  const limb = apart * (1 - smoothstep(Math.abs(z - middle), reach / 2, reach)) * (1 - smoothstep(y, 0.52, top));
+  const low = 1 - smoothstep(y, 0.38, 0.54);
+  const ahead = smoothstep(z, 0.5, 0.95);
+  return [[HIPS + leg, limb * (1 - low)], [KNEES + leg, limb * low], [NECK, (1 - limb) * ahead], [TRUNK, (1 - limb) * (1 - ahead)]];
 }
 
 /** Crescent horn in the plane of the forehead, with growth rings, broad and flat at the root. */
@@ -243,32 +251,45 @@ function makeBuffalo(): BufferGeometry {
     const { x, y, z } = clay.cast(onHead(0, 0.6, -0.058), headwise(Math.cos(angle), Math.sin(angle), -0.12));
     return [x, y, z];
   });
-  const hooves = SIDES.flatMap((side, i) =>
-    [[0.22, 0.455 + FRONT_STEP[i]], [0.23, -0.845 + BACK_STEP[i]]].flatMap(([x, z]) =>
-      SIDES.map((toe) =>
-        limb([side * x + toe * 0.037, 0.115, z], [side * x + toe * 0.042, 0, z + 0.025], 0.046, 0.058, { sides: 8, segments: 1, closed: true }, HOOF)
+  const hooves = LEGS.flatMap(({ knee: [x] }, i) => {
+    const z = i % 2 ? BACK + 0.015 : FRONT + 0.015;
+    return SIDES.map((toe) =>
+      pin(
+        limb([x + toe * 0.037, 0.115, z], [x + toe * 0.042, 0, z + 0.025], 0.046, 0.058, { sides: 8, segments: 1, closed: true }, HOOF),
+        KNEES + i
       )
-    )
-  );
+    );
+  });
   const tail = new CatmullRomCurve3(
     [[0, 1.23, -1.09], [0.02, 1.13, -1.17], [0.05, 0.85, -1.2], [0.1, 0.6, -1.16]].map(([x, y, z]) => new Vector3(x, y, z))
   ).getPoints(8).map(({ x, y, z }): Point => [x, y, z]);
   return joined([
+    pin(clay.skin(trunk, hide), pull),
+    pin(clay.skin(head, hide, 0.03), pull),
     ...[
-      clay.skin(trunk, hide),
-      clay.skin(head, hide, 0.03),
       sweep(mouth, 0.005, 0.005, 4, '#120e0d'),
       ...SIDES.flatMap((side) => [horn(side), ear(side), nostril(clay, side), ...eye(clay, side)])
-    ].map(turnHead),
+    ].map((part) => pin(part, NECK)),
     ...hooves,
-    sweep(tail, 0.036, 0.014, 6, HIDE),
-    egg(0.032, 0.11, 0.032, HOOF, 7, 6).rotateZ(0.2).translate(0.115, 0.52, -1.15)
+    pin(sweep(tail, 0.036, 0.014, 6, HIDE), TAIL),
+    pin(egg(0.032, 0.11, 0.032, HOOF, 7, 6).rotateZ(0.2).translate(0.115, 0.52, -1.15), TAIL)
   ]);
 }
 
-let made: BufferGeometry | undefined;
+/** When each leg swings, as a share of the round: hind left, front left, hind right, front right. */
+const BEAT = [0.25, 0, 0.75, 0.5];
 
-export function buffalo(b: Builder): void {
-  made ??= makeBuffalo();
-  b.add(made);
+function pose(joints: readonly Bone[], { phase, gait, eat, time }: Mood): void {
+  LEGS.forEach((_, i) => {
+    const turn = phase + BEAT[i] * Math.PI * 2;
+    joints[HIPS + i].rotation.x = -0.3 * gait * Math.sin(turn);
+    // The foot leaves the ground only on its way forward.
+    joints[KNEES + i].rotation.x = 0.55 * gait * Math.max(0, Math.cos(turn));
+  });
+  const neck = joints[NECK].rotation;
+  neck.x = 0.76 * eat + 0.035 * gait * Math.sin(phase * 2) + 0.03 * Math.sin(time * 0.9);
+  neck.y = (1 - eat) * (1 - gait * 0.7) * 0.4 * Math.sin(time * 0.31) + eat * 0.16 * Math.sin(time * 0.7);
+  joints[TAIL].rotation.z = 0.3 * Math.sin(time * 1.9) * (0.5 + 0.5 * Math.sin(time * 0.43));
 }
+
+export const buffaloModel = (): AnimalModel => ({ shape: makeBuffalo(), joints: JOINTS, pose, steps: 5.6 });

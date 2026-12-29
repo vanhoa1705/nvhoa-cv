@@ -3,6 +3,7 @@ import {
   ACESFilmicToneMapping, Color, DirectionalLight, Fog, HemisphereLight, PCFShadowMap, PerspectiveCamera, Quaternion, Scene,
   Vector3, WebGLRenderer
 } from 'three';
+import { Animals } from './animals';
 import { CameraRig, framing, rotateInput } from './camera-rig';
 import { Character } from './character';
 import { SITES, STATIC_OBSTACLES, bridgeHeight } from './layout';
@@ -30,6 +31,8 @@ export interface SceneEvents {
 }
 
 const SKY = '#cfe4e6';
+/** Direction from the village to the sun, in metres to the lamp. */
+const SUN = new Vector3(-48, 62, 30);
 const HAZE = { near: 95, far: 230 };
 /** Trees within this distance cast full shadows; the rest use their light shape. */
 const SHADOW_RADIUS = 40;
@@ -56,6 +59,7 @@ export class VillageScene {
   private readonly rig: CameraRig;
   private readonly character = new Character();
   private world: VillageWorld | null = null;
+  private animals: Animals | null = null;
   private visitor: Visitor | null = null;
   private picker: Picker | null = null;
   private input: Vec2 = STANDING;
@@ -69,6 +73,7 @@ export class VillageScene {
   /** Set when the picture is out of date for another reason than movement. */
   private stale = true;
   private frameId = 0;
+  private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private disposed = false;
 
   static supported(): boolean {
@@ -105,7 +110,7 @@ export class VillageScene {
     this.scene.fog = this.haze;
     this.addLights();
     this.scene.add(this.character.group);
-    this.rig = new CameraRig(this.camera, canvas, matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.rig = new CameraRig(this.camera, canvas, this.reducedMotion);
     canvas.addEventListener('webglcontextlost', this.handleContextLost);
   }
 
@@ -153,6 +158,7 @@ export class VillageScene {
     this.camera.position.set(from.x, from.y, from.z);
     this.camera.lookAt(to.x, to.y, to.z);
     this.world?.updateDetail(this.camera.position, QUALITY[level]);
+    this.animals?.updateDetail(this.camera.position);
     draw(4);
     const start = performance.now();
     draw(frames);
@@ -220,6 +226,7 @@ export class VillageScene {
     this.picker?.dispose();
     this.rig.dispose();
     this.character.dispose();
+    this.animals?.dispose();
     this.world?.dispose();
     this.scene.clear();
     this.renderer.dispose();
@@ -228,7 +235,7 @@ export class VillageScene {
 
   private addLights(): void {
     const sun = new DirectionalLight('#ffe2b0', 3.6);
-    sun.position.set(-48, 62, 30);
+    sun.position.copy(SUN);
     sun.castShadow = true;
     // Phones have little graphics memory.
     const shadowSize = matchMedia('(pointer: coarse)').matches ? 2048 : 4096;
@@ -248,6 +255,7 @@ export class VillageScene {
     const work: (() => void | Promise<unknown>)[] = [
       ...world.steps(),
       () => this.addVisitor(world),
+      () => this.addAnimals(world),
       () => this.renderer.compileAsync(this.scene, this.camera),
       () => this.drawShadows(world)
     ];
@@ -280,10 +288,15 @@ export class VillageScene {
     });
   }
 
+  private addAnimals(world: VillageWorld): void {
+    this.animals = new Animals(plantObstacles(world.scatter), SUN, this.reducedMotion);
+    this.scene.add(this.animals.root);
+  }
+
   /** The village stands still, so its shadows are drawn once. */
   private drawShadows(world: VillageWorld): void {
     world.showForShadow(SHADOW_RADIUS);
-    // Only the figure moves from here on, so the scene no longer works out a thousand unchanged places per frame.
+    // Only the figure and the animals move from here on; they place themselves, so the scene no longer works out a thousand unchanged places per frame.
     this.scene.updateMatrixWorld();
     this.scene.matrixWorldAutoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
@@ -309,6 +322,7 @@ export class VillageScene {
     this.drawn.turn.copy(this.camera.quaternion);
     this.world?.animateWater(now / 1000);
     this.world?.updateDetail(this.camera.position, QUALITY[this.level]);
+    this.animals?.updateDetail(this.camera.position);
     this.renderer.render(this.scene, this.camera);
     this.events.onFrame();
   };
@@ -343,7 +357,10 @@ export class VillageScene {
     if (!this.visitor) return;
     const { walker } = this.visitor;
     if (this.paused) walker.moving = false;
-    else this.visitor.step(rotateInput(this.input, this.rig.yaw), dt);
+    else {
+      this.visitor.step(rotateInput(this.input, this.rig.yaw), dt);
+      this.animals?.update(dt, walker);
+    }
     this.character.update(dt, walker, bridgeHeight(walker));
     this.character.group.updateMatrixWorld();
     this.rig.update(dt, walker);
