@@ -4,12 +4,29 @@ import type { DetailLimits } from './world';
 export type QualityLevel = 'high' | 'medium' | 'low';
 
 export const QUALITY: Record<QualityLevel, DetailLimits & { pixelRatio: number }> = {
-  high: { pixelRatio: 1.5, nearLimit: 38, grassLimit: 46 },
-  medium: { pixelRatio: 1.15, nearLimit: 24, grassLimit: 30 },
-  low: { pixelRatio: 0.85, nearLimit: 0, grassLimit: 0 }
+  high: { pixelRatio: 1.5, nearLimit: 38, grassLimit: 46, roofLimit: 70 },
+  medium: { pixelRatio: 1.15, nearLimit: 24, grassLimit: 30, roofLimit: 50 },
+  low: { pixelRatio: 0.85, nearLimit: 0, grassLimit: 0, roofLimit: 30 }
 };
 
 export const LEVELS: readonly QualityLevel[] = ['high', 'medium', 'low'];
+
+/** A phone has few points but many pixels in each, so it can afford a sharper picture. */
+const PHONE_SIDE = 500;
+const PHONE_SHARPNESS = 1.5;
+
+export function pixelRatioFor(level: QualityLevel, width: number, height: number, screenRatio: number): number {
+  const sharpness = Math.min(width, height) < PHONE_SIDE ? PHONE_SHARPNESS : 1;
+  return Math.min(screenRatio, QUALITY[level].pixelRatio * sharpness);
+}
+
+/** While only the water drifts, this many milliseconds between two pictures look as smooth as every frame. */
+const QUIET_MS = 50;
+
+/** Saves battery and heat: a still village is drawn rarely, and behind a popup not at all. */
+export function needsDrawing({ changed, paused, sinceDrawn }: { changed: boolean; paused: boolean; sinceDrawn: number }): boolean {
+  return changed || (!paused && sinceDrawn >= QUIET_MS);
+}
 
 const SLOW_FPS = 40;
 const WINDOW_MS = 1000;

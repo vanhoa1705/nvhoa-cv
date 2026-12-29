@@ -10,7 +10,7 @@ export function useDialogFocus(openDialog: string | null) {
   const shown = useRef<string | null>(null);
   const before = useRef<Element | null>(null);
 
-  // After every render, because the background is a new element once the mobile notice has been shown.
+  // After every render: the refs may point at new elements.
   useEffect(() => {
     if (openDialog !== null && shown.current === null) before.current = document.activeElement;
     if (background.current) background.current.inert = openDialog !== null;

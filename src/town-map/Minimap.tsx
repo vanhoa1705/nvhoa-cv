@@ -66,11 +66,14 @@ export default function Minimap({ scene, areas, onWalkTo }: MinimapProps) {
   useEffect(() => {
     let frame = 0;
     let shown = '';
+    let place = '';
     const update = () => {
       frame = requestAnimationFrame(update);
       const { walker } = scene;
       if (!walker) return;
-      arrow.current?.setAttribute('transform', arrowTransform(walker));
+      const now = arrowTransform(walker);
+      if (now !== place) arrow.current?.setAttribute('transform', now);
+      place = now;
       const route = routePoints(walker);
       if (route === shown) return;
       shown = route;

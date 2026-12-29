@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-This is a desktop-first CV website built with Next.js, React, TypeScript and Three.js. The CV is an old Vietnamese village in 3D.
+This is a CV website for desktop and phones built with Next.js, React, TypeScript and Three.js. The CV is an old Vietnamese village in 3D.
 
 ## Working Rules
 
@@ -13,13 +13,12 @@ This is a desktop-first CV website built with Next.js, React, TypeScript and Thr
 - Update `src/village/layout.ts` when landmarks, roads, water or obstacles move.
 - All 3D shapes and textures are made in code: no image or model files.
 - The village must look the same on every visit: take random numbers from `randomFrom(seed)`, never from `Math.random`.
-- Keep the desktop experience as the priority.
-- Show the mobile unsupported screen instead of forcing a broken mobile layout.
+- Desktop uses `Hud.tsx`; phones (narrow, or held sideways) use `MobileHud.tsx` with the same village. Check both after UI changes.
 
 ## UI Notes
 
 - Every CV section and company needs exactly one landmark with the same `id` in `SITES`.
-- The CV must stay readable from the menu without the 3D view (no WebGL2, or while it loads).
+- The CV must stay readable from the menu without the 3D view (no WebGL2). While the village loads, only the loading card shows.
 - Work Experience uses the tower street and project popup navigation.
 - Use arrow keys for project switching inside Work Experience popups.
 

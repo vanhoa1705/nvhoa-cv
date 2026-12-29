@@ -1,5 +1,3 @@
-export type Vec3Tuple = [number, number, number];
-
 export interface CVSkillGroup {
   title: string;
   items: string[];
@@ -29,13 +27,8 @@ export interface CVProject {
 export interface CVLocation {
   id: string;
   label: string;
-  kind: string;
   accent: string;
-  districtName: string;
   panelTag: string;
-  position: Vec3Tuple;
-  destination: Vec3Tuple;
-  scale: Vec3Tuple;
   copy: CVCopy;
 }
 
@@ -43,12 +36,8 @@ export interface CVCompany {
   id: string;
   label: string;
   accent: string;
-  position: Vec3Tuple;
-  destination: Vec3Tuple;
-  scale: Vec3Tuple;
   period: string;
   role: string;
-  using: string[];
   projects: CVProject[];
   highlights: string[];
 }

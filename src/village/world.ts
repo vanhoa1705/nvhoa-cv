@@ -1,24 +1,26 @@
 /** Everything that stands still: builds it piece by piece and picks the detail to draw. */
 import { Group, Mesh } from 'three';
 import type { BufferGeometry, Material, Vector3 } from 'three';
-import { thatchBundle } from './builder';
+import { emptyStructure, thatchBundle, thatchBundleFar } from './builder';
+import type { Structure } from './builder';
 import { ChunkedField, instancedChunks, placementInstance, solidChunks } from './chunks';
 import type { Instance } from './chunks';
-import { paint, roofTile } from './geometry';
+import { paint, roofTile, roofTileFar } from './geometry';
 import { groundSolids, groundSurfaces, land } from './ground';
 import type { Surface } from './ground';
-import { buildVillageStructures } from './landmarks';
+import { structureSteps } from './landmarks';
 import { BANYAN } from './layout';
-import { createMaterials } from './materials';
+import { CLUSTER_SPOT, SPRAY_SPOT, createMaterials } from './materials';
 import type { VillageMaterials } from './materials';
-import { banyan, grassTuft, meadowFlower, pebble, plantModel, riceTuft, shrubBlossom } from './plants';
+import { banyan, grassTuft, meadowFlower, pebble, plantModel, riceTuft, shrubBlossom, treeInOne } from './plants';
 import type { PlantKind } from './plants';
-import { scatterVillage } from './scatter';
+import { emptyScatter, scatterSteps } from './scatter';
 import type { Placement, Scatter } from './scatter';
 
 const PLANT_CELL = 16;
-const OPEN_CELL = 40;
-const SOLID_CELL = 20;
+/** Squares half out of the picture are drawn whole: smaller ones waste less, but each one costs a draw call. */
+const OPEN_CELL = 12;
+const SOLID_CELL = 12;
 const BLOSSOM_TINTS = ['#ff9fc0', '#ffd84a', '#ffffff'];
 
 export interface DetailLimits {
@@ -26,55 +28,64 @@ export interface DetailLimits {
   nearLimit: number;
   /** Metres within which grass and meadow flowers show at all. */
   grassLimit: number;
+  /** Metres within which every roof tile and straw is round and thick. */
+  roofLimit: number;
 }
 
 export class VillageWorld {
   readonly root = new Group();
   readonly materials: VillageMaterials = createMaterials();
-  readonly scatter: Scatter = scatterVillage();
+  /** Empty until the first steps have run. */
+  readonly scatter: Scatter = emptyScatter();
   private readonly plants: ChunkedField[] = [];
   private readonly meadow: ChunkedField[] = [];
+  private readonly roofs: ChunkedField[] = [];
   private readonly geometries: BufferGeometry[] = [];
   private readonly cleanups: (() => void)[] = [];
 
   /** Pieces of building work; run them in order, letting the page breathe in between. */
   steps(): (() => void)[] {
-    const { plants, grass, flowers, rice, pebbles } = this.scatter;
     const { solid, bark, leaf, shrubLeaf, bambooLeaf, blossom } = this.materials;
+    const { scatter } = this;
+    const { plants } = scatter;
+    const structures = emptyStructure();
     return [
+      ...scatterSteps(scatter),
       () => this.addGround(),
-      () => this.addStructures(),
-      () => {
-        for (const kind of ['broad-a', 'broad-b', 'broad-c'] as const) this.addPlants(kind, plants[kind], bark, leaf);
-      },
+      ...structureSteps(structures),
+      () => this.addStructures(structures),
+      ...(['broad-a', 'broad-b', 'broad-c'] as const).map((kind) => () => this.addPlants(kind, plants[kind], bark, leaf)),
       () => this.addPlants('bamboo', plants.bamboo, bark, bambooLeaf),
       () => {
         this.addPlants('areca', plants.areca, solid);
         this.addPlants('banana', plants.banana, solid);
+      },
+      () => {
         this.addPlants('shrub', plants.shrub, bark, shrubLeaf);
         this.addBanyan();
       },
       () => {
         const blooming = plants.shrub
           .filter((_, i) => i % 3 === 0)
-          .map((p, i) => ({ ...p, tint: BLOSSOM_TINTS[i % BLOSSOM_TINTS.length] }));
+          .map((p, i) => placementInstance({ ...p, tint: BLOSSOM_TINTS[i % BLOSSOM_TINTS.length] }));
         this.addField(this.meadow, shrubBlossom(), blossom, blooming, OPEN_CELL);
-        this.addField(this.meadow, grassTuft(), solid, grass, OPEN_CELL);
-        this.addField(this.meadow, meadowFlower(), solid, flowers, OPEN_CELL);
-        // Part of the ground pattern, so these never disappear.
-        this.addInstances(riceTuft(), rice.map(placementInstance), false);
-        this.addInstances(pebble(), pebbles.map(placementInstance), false);
-      }
+        this.addField(this.meadow, meadowFlower(), solid, scatter.flowers.map(placementInstance), OPEN_CELL);
+      },
+      () => this.addField(this.meadow, grassTuft(), solid, scatter.grass.map(placementInstance), OPEN_CELL),
+      // Part of the ground pattern, so these never disappear.
+      () => this.addInstances(riceTuft(), scatter.rice.map(placementInstance), false),
+      () => this.addInstances(pebble(), scatter.pebbles.map(placementInstance), false)
     ];
   }
 
-  updateDetail(camera: Vector3, { nearLimit, grassLimit }: DetailLimits): void {
+  updateDetail(camera: Vector3, { nearLimit, grassLimit, roofLimit }: DetailLimits): void {
     for (const field of this.plants) field.update(camera, nearLimit);
     for (const field of this.meadow) field.update(camera, grassLimit);
+    for (const field of this.roofs) field.update(camera, roofLimit);
   }
 
   showForShadow(radius: number): void {
-    for (const field of this.plants) field.showForShadow(radius);
+    for (const field of [...this.plants, ...this.roofs]) field.showForShadow(radius);
   }
 
   /** Drifting ripples; `seconds` since the scene started. */
@@ -83,7 +94,7 @@ export class VillageWorld {
   }
 
   dispose(): void {
-    for (const field of [...this.plants, ...this.meadow]) field.dispose();
+    for (const field of [...this.plants, ...this.meadow, ...this.roofs]) field.dispose();
     for (const cleanup of this.cleanups) cleanup();
     for (const geometry of this.geometries) geometry.dispose();
     this.materials.dispose();
@@ -111,15 +122,14 @@ export class VillageWorld {
     }
   }
 
-  private addStructures(): void {
-    const { solids, tiles, thatch } = buildVillageStructures();
+  private addStructures({ solids, tiles, thatch }: Structure): void {
     for (const chunk of solidChunks([...solids, ...groundSolids()], SOLID_CELL)) {
       this.addMesh(chunk, this.materials.solid, true);
     }
     const tile = roofTile(1, 1, 0.075);
     tile.deleteAttribute('uv');
-    this.addInstances(paint(tile, '#ffffff'), tiles);
-    this.addInstances(thatchBundle(), thatch);
+    this.addField(this.roofs, paint(tile, '#ffffff'), this.materials.solid, tiles, OPEN_CELL, roofTileFar(1, 1, 0.075));
+    this.addField(this.roofs, thatchBundle(), this.materials.solid, thatch, OPEN_CELL, thatchBundleFar());
   }
 
   private addInstances(geometry: BufferGeometry, instances: readonly Instance[], castShadow = true): void {
@@ -132,22 +142,28 @@ export class VillageWorld {
   private addPlants(kind: PlantKind, placements: readonly Placement[], wood: Material, leaf?: Material): void {
     const near = plantModel(kind, 'near');
     const far = plantModel(kind, 'far');
-    this.addField(this.plants, near.wood, wood, placements, PLANT_CELL, far.wood);
-    if (near.leaf && leaf) this.addField(this.plants, near.leaf, leaf, placements, PLANT_CELL, far.leaf);
+    const instances = placements.map(placementInstance);
+    if (!near.leaf || !far.leaf || !leaf) {
+      this.addField(this.plants, near.wood, wood, instances, PLANT_CELL, far.wood);
+      return;
+    }
+    const spot = kind === 'bamboo' ? SPRAY_SPOT : CLUSTER_SPOT;
+    this.addField(this.plants, near.wood, wood, instances, PLANT_CELL);
+    this.addField(this.plants, near.leaf, leaf, instances, PLANT_CELL, treeInOne({ leaf: far.leaf, wood: far.wood }, spot));
   }
 
   private addField(
     group: ChunkedField[],
     near: BufferGeometry,
     material: Material,
-    placements: readonly Placement[],
+    instances: readonly Instance[],
     cell: number,
     far: BufferGeometry | null = null
   ): void {
     this.keep(near);
     if (far) this.keep(far);
-    const castShadow = group === this.plants;
-    group.push(new ChunkedField(this.root, { near, far, material, placements, cell, castShadow }));
+    const castShadow = group !== this.meadow;
+    group.push(new ChunkedField(this.root, { near, far, material, instances, cell, castShadow }));
   }
 
   private addBanyan(): void {

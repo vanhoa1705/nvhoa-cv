@@ -106,6 +106,11 @@ export class Character {
     });
   }
 
+  /** True while the legs still swing, also just after the last step. */
+  get moving(): boolean {
+    return this.swing > 0.01;
+  }
+
   dispose(): void {
     for (const { geometry, material } of this.meshes) {
       geometry.dispose();

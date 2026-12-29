@@ -2,7 +2,7 @@
  * Carpentry kit. A `Builder` places parts in a building's own axes (front towards +Z) and collects them in village
  * space: solid parts to be merged into few draws, and roof tiles as instances.
  */
-import { BufferGeometry, Float32BufferAttribute, Matrix4, Vector3 } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Matrix4, PlaneGeometry, Vector3 } from 'three';
 import { ball, block, lathe, limb, mergeSolid, paint } from './geometry';
 import type { BlockStyle, Point } from './geometry';
 import { pick, randomFrom } from './random';
@@ -281,13 +281,27 @@ function underlay(surface: (x: number, t: number) => Vector3, across: (t: number
   return paint(g, color);
 }
 
-/** Loose straw filling one roof cell of 1 x 1; instances scale and tint it. */
-export function thatchBundle(): BufferGeometry {
+type Straw = { length: number; color: string; at: Point; turn: number };
+
+function straws(): Straw[] {
   const rand = randomFrom(3);
   const tones = ['#ffffff', '#d9d0bd', '#efe6d2'];
-  return mergeSolid(
-    Array.from({ length: 7 }, (_, i) =>
-      block(0.2, 0.07, rand(0.95, 1.25), tones[i % 3], [-0.45 + i * 0.15, rand(0, 0.03), 0.5], { ry: rand(-0.12, 0.12) })
+  return Array.from({ length: 7 }, (_, i) => ({
+    length: rand(0.95, 1.25),
+    color: tones[i % 3],
+    at: [-0.45 + i * 0.15, rand(0, 0.03), 0.5],
+    turn: rand(-0.12, 0.12)
+  }));
+}
+
+/** Loose straw filling one roof cell of 1 x 1; instances scale and tint it. */
+export const thatchBundle = (): BufferGeometry =>
+  mergeSolid(straws().map(({ length, color, at, turn }) => block(0.2, 0.07, length, color, at, { ry: turn })));
+
+/** The same straw for the distance: only its upper side. */
+export const thatchBundleFar = (): BufferGeometry =>
+  mergeSolid(
+    straws().map(({ length, color, at: [x, y, z], turn }) =>
+      paint(new PlaneGeometry(0.2, length).rotateX(-Math.PI / 2).rotateY(turn).translate(x, y + 0.035, z), color)
     )
   );
-}

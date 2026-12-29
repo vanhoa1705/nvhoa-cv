@@ -22,6 +22,7 @@ export default function Panel({ activeArea, dialogRef, projectIndex, onPrevProje
 
   const isCompany = isCompanyArea(activeArea);
   const projects: CVProject[] = isCompany ? activeArea.projects : [];
+  const highlights = isCompany ? activeArea.highlights : activeArea.copy.bullets ?? [];
   const currentProject = isCompany ? projects[projectIndex % projects.length] : null;
 
   return e(
@@ -69,9 +70,7 @@ export default function Panel({ activeArea, dialogRef, projectIndex, onPrevProje
               e('p', { key: `${activeArea.label}-p-${index}`, style: { marginTop: index === 0 ? 0 : 10 } }, paragraph)
             )
           ),
-        !isCompany &&
-          Array.isArray(activeArea.copy?.bullets) &&
-          activeArea.copy.bullets.length > 0 &&
+        highlights.length > 0 &&
           e(
             'section',
             { className: 'content-card' },
@@ -79,7 +78,7 @@ export default function Panel({ activeArea, dialogRef, projectIndex, onPrevProje
             e(
               'ul',
               null,
-              activeArea.copy.bullets.map((item, index) => e('li', { key: `${activeArea.label}-bullet-${index}` }, item))
+              highlights.map((item, index) => e('li', { key: `${activeArea.label}-bullet-${index}` }, item))
             )
           ),
         !isCompany &&
@@ -109,7 +108,7 @@ export default function Panel({ activeArea, dialogRef, projectIndex, onPrevProje
                   'li',
                   { key: entry.label },
                   e('strong', null, `${entry.label}: `),
-                  entry.value
+                  e('a', { href: `${entry.value.includes('@') ? 'mailto' : 'tel'}:${entry.value}` }, entry.value)
                 )
               )
             )

@@ -1,6 +1,7 @@
 /** Plant shapes. Each kind has a full version and a light one for the distance; both stand on the origin. */
-import { Color, MathUtils, Vector3 } from 'three';
+import { Color, Float32BufferAttribute, MathUtils, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ball, geometryFrom, leafCards, limb, mergeSolid, paint } from './geometry';
 import type { Blob, Shade } from './geometry';
 import { randomFrom } from './random';
@@ -241,6 +242,26 @@ export function plantModel(kind: PlantKind, detail: PlantDetail): PlantModel {
     default:
       return broadleaf(BROAD[kind], detail);
   }
+}
+
+/** A place on a leaf picture without holes, and how bright it is there (0 to 1). */
+export interface FullSpot {
+  u: number;
+  v: number;
+  grey: number;
+}
+
+/** Wood and leaves as one shape for the leaf material, so that a distant square of trees costs one draw instead of two. */
+export function treeInOne({ leaf, wood }: { leaf: BufferGeometry; wood: BufferGeometry }, { u, v, grey }: FullSpot): BufferGeometry {
+  const trunk = wood.index ? wood.toNonIndexed() : wood.clone();
+  const { count } = trunk.getAttribute('position');
+  trunk.setAttribute('uv', new Float32BufferAttribute(Array.from({ length: count * 2 }, (_, i) => (i % 2 ? v : u)), 2));
+  const color = trunk.getAttribute('color');
+  for (let i = 0; i < count; i++) color.setXYZ(i, color.getX(i) / grey, color.getY(i) / grey, color.getZ(i) / grey);
+  trunk.setIndex(Array.from({ length: count }, (_, i) => i));
+  const tree = mergeGeometries([leaf, trunk]);
+  if (!tree) throw new Error('Cannot join the wood and the leaves of a tree');
+  return tree;
 }
 
 /** The old banyan by the communal yard, with buttress and hanging roots. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ball, block, lathe, leafCards, limb, mergeSolid, roofTile } from '../../src/village/geometry';
+import { thatchBundle, thatchBundleFar } from '../../src/village/builder';
+import { ball, block, lathe, leafCards, limb, mergeSolid, roofTile, roofTileFar } from '../../src/village/geometry';
 import { randomFrom } from '../../src/village/random';
 import { triangles } from './helpers';
 
@@ -48,6 +49,21 @@ describe('geometry kit', () => {
   it('gives every shape a colour', () => {
     for (const g of [ball(1), roofTile(1, 1, 0.1), lathe([[1, 0], [1, 1]], 8)]) {
       expect(g.getAttribute('color')?.count).toBe(g.getAttribute('position').count);
+    }
+  });
+});
+
+describe('distant roofs', () => {
+  it.each([
+    ['tile', roofTile(1, 1, 0.075), roofTileFar(1, 1, 0.075)],
+    ['thatch', thatchBundle(), thatchBundleFar()]
+  ])('cover the same %s cell with a quarter of the triangles', (_name, near, far) => {
+    expect(triangles(far)).toBeLessThanOrEqual(triangles(near) / 4);
+    near.computeBoundingBox();
+    far.computeBoundingBox();
+    for (const axis of ['x', 'z'] as const) {
+      expect(far.boundingBox!.min[axis]).toBeCloseTo(near.boundingBox!.min[axis], 1);
+      expect(far.boundingBox!.max[axis]).toBeCloseTo(near.boundingBox!.max[axis], 1);
     }
   });
 });

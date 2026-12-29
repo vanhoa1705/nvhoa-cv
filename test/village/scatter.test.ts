@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CANAL, ROADS, SITES, SPAWN, STATIC_OBSTACLES, doorOf } from '../../src/village/layout';
 import type { Obstacle, Vec2 } from '../../src/village/layout';
 import { NavGrid } from '../../src/village/navigation';
-import { banyan, plantModel } from '../../src/village/plants';
+import { banyan, plantModel, treeInOne } from '../../src/village/plants';
 import type { PlantKind } from '../../src/village/plants';
 import { roadLine } from '../../src/village/roads';
 import { plantObstacles, scatterVillage } from '../../src/village/scatter';
@@ -58,6 +58,20 @@ describe('scatterVillage', () => {
       expect(path.length, site.id).toBeGreaterThan(0);
       expect(distance(path.at(-1)!, doorOf(site)), site.id).toBeLessThan(0.75);
     }
+  });
+});
+
+describe('treeInOne', () => {
+  it.each(['broad-a', 'bamboo', 'shrub'] as const)('draws the wood of a distant %s with one full spot of the leaf picture', (kind) => {
+    const { leaf, wood } = plantModel(kind, 'far');
+    const tree = treeInOne({ leaf: leaf!, wood }, { u: 0.5, v: 0.7, grey: 0.5 });
+    expect(triangles(tree)).toBe(triangles(leaf!) + triangles(wood));
+    const uv = tree.getAttribute('uv');
+    const first = leaf!.getAttribute('uv').count;
+    expect(uv.count).toBeGreaterThan(first);
+    for (let i = first; i < uv.count; i++) expect([uv.getX(i), uv.getY(i)]).toEqual([0.5, expect.closeTo(0.7)]);
+    // The picture darkens the wood, so its own colour makes up for that.
+    expect(tree.getAttribute('color').getX(first)).toBeCloseTo(wood.getAttribute('color').getX(0) / 0.5);
   });
 });
 

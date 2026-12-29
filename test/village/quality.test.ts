@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QualityGovernor, nextLevel, readStoredLevel, storeLevel } from '../../src/village/quality';
+import { QualityGovernor, needsDrawing, nextLevel, pixelRatioFor, readStoredLevel, storeLevel } from '../../src/village/quality';
 import type { QualityLevel } from '../../src/village/quality';
 
 /** Feeds frames at a steady rate and collects every change of level. */
@@ -55,6 +55,41 @@ describe('QualityGovernor', () => {
 
   it('never overrules a level chosen by hand', () => {
     expect(play(new QualityGovernor('high', true), 10, 10)).toEqual([]);
+  });
+});
+
+describe('pixelRatioFor', () => {
+  it('keeps the desktop ratios', () => {
+    expect(pixelRatioFor('high', 1440, 900, 2)).toBe(1.5);
+    expect(pixelRatioFor('low', 1440, 900, 2)).toBe(0.85);
+  });
+
+  it('draws a phone sharper, either way up, with fewer pixels than a desktop', () => {
+    expect(pixelRatioFor('low', 390, 844, 3)).toBeGreaterThan(1.2);
+    expect(pixelRatioFor('low', 844, 390, 3)).toBe(pixelRatioFor('low', 390, 844, 3));
+    expect(390 * 844 * pixelRatioFor('high', 390, 844, 3) ** 2).toBeLessThan(1440 * 900 * 1.5 ** 2);
+  });
+
+  it('never goes beyond the screen itself', () => {
+    expect(pixelRatioFor('high', 390, 844, 1)).toBe(1);
+  });
+});
+
+describe('needsDrawing', () => {
+  const quiet = { changed: false, paused: false, sinceDrawn: 16 };
+
+  it('draws every frame while something moves, also behind a popup', () => {
+    expect(needsDrawing({ ...quiet, changed: true })).toBe(true);
+    expect(needsDrawing({ ...quiet, changed: true, paused: true })).toBe(true);
+  });
+
+  it('draws only now and then while just the water drifts', () => {
+    expect(needsDrawing(quiet)).toBe(false);
+    expect(needsDrawing({ ...quiet, sinceDrawn: 60 })).toBe(true);
+  });
+
+  it('rests completely behind a popup', () => {
+    expect(needsDrawing({ ...quiet, paused: true, sinceDrawn: 5000 })).toBe(false);
   });
 });
 

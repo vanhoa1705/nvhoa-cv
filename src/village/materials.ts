@@ -5,6 +5,7 @@ import {
 import type { Material, Texture } from 'three';
 import { pick, randomFrom } from './random';
 import type { Random } from './random';
+import type { FullSpot } from './plants';
 
 export interface VillageMaterials {
   leaf: Material;
@@ -21,6 +22,10 @@ export interface VillageMaterials {
   water: MeshStandardMaterial;
   dispose(): void;
 }
+
+/** The heart of a leaf cluster (`#ececec`) and the twig of a bamboo spray (`#cfcfcf`), as light rather than as screen colour. */
+export const CLUSTER_SPOT: FullSpot = { u: 0.5, v: 0.5, grey: 0.838 };
+export const SPRAY_SPOT: FullSpot = { u: 0.5, v: 0.7, grey: 0.624 };
 
 const FACE_SIGN = 'gl_FrontFacing ? 1.0 : - 1.0';
 const NORMAL_INCLUDE = '#include <normal_fragment_begin>';
