@@ -70,6 +70,17 @@ export function stepWalker(walker: Walker, input: Vec2, dt: number, grid: NavGri
   }
 }
 
+/** A finger that rests on the stick is never exactly in the middle. */
+const STICK_SLACK = 0.18;
+
+/** Walking direction for a stick pulled this far, as shares of its reach: nothing near the middle, full speed at the rim. */
+export function stickInput(x: number, z: number): Vec2 {
+  const pull = Math.hypot(x, z);
+  if (pull <= STICK_SLACK) return { x: 0, z: 0 };
+  const speed = Math.min(1, (pull - STICK_SLACK) / (0.85 - STICK_SLACK));
+  return { x: (x / pull) * speed, z: (z / pull) * speed };
+}
+
 const DIRECTIONS: Record<string, Vec2> = {
   ArrowUp: { x: 0, z: -1 },
   KeyW: { x: 0, z: -1 },

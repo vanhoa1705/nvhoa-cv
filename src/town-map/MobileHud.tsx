@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { AreaList, ArrowPad, LEVEL_NAMES } from './Hud';
+import { AreaList, LEVEL_NAMES } from './Hud';
 import type { HudProps } from './Hud';
+import Joystick from './Joystick';
+import type { Vec2 } from '../village/layout';
 
 type Sheet = 'menu' | 'map';
 
@@ -9,8 +11,9 @@ interface MobileHudProps
   extends Pick<
     HudProps,
     | 'heroCopy' | 'sections' | 'companies' | 'activeId' | 'visited' | 'sceneReady' | 'overview' | 'quality' | 'autoQuality'
-    | 'onArrowDown' | 'onArrowUp'
   > {
+  /** Held direction of the stick; zero when it is let go. */
+  onStick(direction: Vec2): void;
   /** One line about what is going on; hidden behind an open sheet. */
   toast: ReactNode;
   renderMap(walkTo: (id: string) => void): ReactNode;
@@ -41,8 +44,8 @@ export default function MobileHud(props: MobileHudProps) {
       </header>
       <div className="phone-bottom">
         {shown === null && !overview && (
-          <div className="phone-pad">
-            <ArrowPad onArrowDown={props.onArrowDown} onArrowUp={props.onArrowUp} />
+          <div className="phone-stick">
+            <Joystick onMove={props.onStick} />
           </div>
         )}
         {(shown === null || !sceneReady) && props.toast}

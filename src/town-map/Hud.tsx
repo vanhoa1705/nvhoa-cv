@@ -38,7 +38,7 @@ export interface HudProps {
 }
 
 /** Four arrows that walk the visitor for as long as they are held. */
-export function ArrowPad({ onArrowDown, onArrowUp }: Pick<HudProps, 'onArrowDown' | 'onArrowUp'>) {
+function ArrowPad({ onArrowDown, onArrowUp }: Pick<HudProps, 'onArrowDown' | 'onArrowUp'>) {
   return (
     <div className="dpad-grid">
       {ARROWS.map(({ code, label, name }) => (
