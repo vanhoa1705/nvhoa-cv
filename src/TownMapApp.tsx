@@ -8,7 +8,7 @@ import { companies, heroCopy, legend, locations } from './town-data';
 import Hud from './town-map/Hud';
 import Minimap from './town-map/Minimap';
 import Panel from './town-map/Panel';
-import { INITIAL_FLOW, areaFlow, joinScene } from './town-map/area-flow';
+import { INITIAL_FLOW, areaFlow } from './town-map/area-flow';
 import { useDialogFocus } from './town-map/use-dialog-focus';
 import { KeyState } from './village/movement';
 import { nextLevel, readStoredLevel, storeLevel } from './village/quality';
@@ -117,13 +117,6 @@ export default function TownMapApp() {
     setHudOpen(true);
   };
 
-  // The menu works while the village is still being built: catch up with what was opened meanwhile.
-  const welcome = (created: VillageScene) => {
-    joinScene(flow, created, dispatch);
-    setOverview(false);
-    setScene(created);
-  };
-
   useEffect(() => {
     if (locked) keys.clear();
     steer();
@@ -209,7 +202,7 @@ export default function TownMapApp() {
             areas={AREAS}
             activeId={flow.active}
             visited={flow.visited}
-            onReady={welcome}
+            onReady={setScene}
             onProgress={(done, total) => setProgress(done / total)}
             onSiteClick={walkTo}
             onArrive={(id) => dispatch({ type: 'arrive', id })}
@@ -220,49 +213,48 @@ export default function TownMapApp() {
         )}
         {hasScene && !scene && (
           <div className="card loading-card" role="status">
-            <h2>{heroCopy.title}</h2>
-            <p>{heroCopy.subtitle}</p>
+            <p>Building the village...</p>
             <progress value={progress} max={1} aria-label="Building the village" />
-            <p className="loading-note">Building the village. The menu already works.</p>
           </div>
         )}
-        <div className={`scene-hud ${hudOpen ? '' : 'hud-closed'}`}>
-          <Hud
-            heroCopy={heroCopy}
-            legend={legend}
-            showHowTo={showHowTo}
-            map={scene && <Minimap scene={scene} areas={AREAS} onWalkTo={walkTo} />}
-            open={hudOpen}
-            sections={locations}
-            companies={companies}
-            activeId={flow.active}
-            visited={flow.visited}
-            hasScene={hasScene}
-            sceneReady={scene !== null}
-            overview={overview}
-            quality={quality}
-            autoQuality={autoQuality}
-            onOpenArea={openArea}
-            onToggleHowTo={() => setShowHowTo((current) => !current)}
-            onToggleOpen={() => setHudOpen((current) => !current)}
-            onToggleView={toggleView}
-            onNextQuality={() => chooseQuality(nextLevel(quality))}
-            onArrowDown={(code) => {
-              if (locked) return;
-              keys.press(code);
-              steer();
-            }}
-            onArrowUp={(code) => {
-              keys.release(code);
-              steer();
-            }}
-          />
-          {!locked && (
-            <div className="toast" role="status">
-              {hasScene ? toast : NO_SCENE}
-            </div>
-          )}
-        </div>
+        {(scene || !hasScene) && (
+          <div className={`scene-hud ${hudOpen ? '' : 'hud-closed'}`}>
+            <Hud
+              heroCopy={heroCopy}
+              legend={legend}
+              showHowTo={showHowTo}
+              map={scene && <Minimap scene={scene} areas={AREAS} onWalkTo={walkTo} />}
+              open={hudOpen}
+              sections={locations}
+              companies={companies}
+              activeId={flow.active}
+              visited={flow.visited}
+              sceneReady={scene !== null}
+              overview={overview}
+              quality={quality}
+              autoQuality={autoQuality}
+              onOpenArea={openArea}
+              onToggleHowTo={() => setShowHowTo((current) => !current)}
+              onToggleOpen={() => setHudOpen((current) => !current)}
+              onToggleView={toggleView}
+              onNextQuality={() => chooseQuality(nextLevel(quality))}
+              onArrowDown={(code) => {
+                if (locked) return;
+                keys.press(code);
+                steer();
+              }}
+              onArrowUp={(code) => {
+                keys.release(code);
+                steer();
+              }}
+            />
+            {!locked && (
+              <div className="toast" role="status">
+                {hasScene ? toast : NO_SCENE}
+              </div>
+            )}
+          </div>
+        )}
       </div>
       {pending && (
         <div className="confirm-backdrop" onClick={leave}>

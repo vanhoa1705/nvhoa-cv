@@ -7,7 +7,7 @@ A desktop-first CV website: an old Vietnamese village in 3D, where every landmar
 - Opens on a view of the whole village, then follows a small figure in áo dài and turban.
 - Walk by clicking a landmark or the ground, or with WASD / the arrow keys. Drag to look around, scroll to zoom.
 - Each CV section has its own building: communal house (Summary), village school (Education), smithy and carpentry (Skills), messenger post (Contact), and one tower per company.
-- The menu opens every section at once, without walking, even while the village is still loading.
+- The menu opens every section at once, without walking.
 - Without WebGL2 the menu and popups still show the full CV. Small screens see a "Mobile not supported" message.
 
 Every shape and texture is generated in code; there are no image or model files.

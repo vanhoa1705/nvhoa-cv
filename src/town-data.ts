@@ -7,5 +7,3 @@ export const heroCopy = cvData.heroCopy;
 export const locations = cvData.locations;
 export const companies = cvData.companies;
 export const legend = cvData.legend;
-
-export default cvData;

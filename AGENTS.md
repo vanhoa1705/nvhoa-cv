@@ -19,7 +19,7 @@ This is a desktop-first CV website built with Next.js, React, TypeScript and Thr
 ## UI Notes
 
 - Every CV section and company needs exactly one landmark with the same `id` in `SITES`.
-- The CV must stay readable from the menu without the 3D view (no WebGL2, or while it loads).
+- The CV must stay readable from the menu without the 3D view (no WebGL2). While the village loads, only the loading card shows.
 - Work Experience uses the tower street and project popup navigation.
 - Use arrow keys for project switching inside Work Experience popups.
 

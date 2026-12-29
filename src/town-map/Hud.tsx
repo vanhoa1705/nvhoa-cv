@@ -22,9 +22,7 @@ interface HudProps {
   companies: readonly CVArea[];
   activeId: string | null;
   visited: readonly string[];
-  /** False without a 3D view: only the menu is left. */
-  hasScene: boolean;
-  /** False while the village is still being built. */
+  /** False when the village cannot be shown: only the menu is there. */
   sceneReady: boolean;
   overview: boolean;
   quality: QualityLevel;
@@ -66,7 +64,7 @@ function AreaList({
 }
 
 export default function Hud(props: HudProps) {
-  const { heroCopy, legend, showHowTo, open, sections, companies, hasScene, overview } = props;
+  const { heroCopy, legend, showHowTo, open, sections, companies, sceneReady, overview } = props;
   const list = { activeId: props.activeId, visited: props.visited, onOpenArea: props.onOpenArea };
   return (
     <>
@@ -74,25 +72,29 @@ export default function Hud(props: HudProps) {
         <div className="card hero-card">
           <h1>{heroCopy.title}</h1>
           <p className="hero-role">{heroCopy.subtitle}</p>
-          <p>{heroCopy.intro}</p>
+          {sceneReady && <p>{heroCopy.intro}</p>}
         </div>
         <nav className="card legend-card" aria-label="CV sections">
-          <h3>Village guide</h3>
-          <div className="legend-list">
-            {legend.map((item) => (
-              <div className="legend-item" key={item.label}>
-                <span className="dot" style={{ background: item.color }} />
-                <span>{item.label}</span>
+          {sceneReady && (
+            <>
+              <h3>Village guide</h3>
+              <div className="legend-list">
+                {legend.map((item) => (
+                  <div className="legend-item" key={item.label}>
+                    <span className="dot" style={{ background: item.color }} />
+                    <span>{item.label}</span>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </>
+          )}
           <AreaList title="CV Sections" areas={sections} {...list} />
           <AreaList title="Work Experience" areas={companies} {...list} />
         </nav>
       </div>
-      {hasScene && (
+      {sceneReady && (
         <div className="top-actions">
-          <button type="button" className="pill" onClick={props.onToggleView} disabled={!props.sceneReady}>
+          <button type="button" className="pill" onClick={props.onToggleView}>
             {overview ? 'Follow' : 'Village view'}
           </button>
           <button type="button" className="pill" onClick={props.onNextQuality}>
@@ -110,7 +112,7 @@ export default function Hud(props: HudProps) {
           </button>
         </div>
       )}
-      {hasScene && (
+      {sceneReady && (
         <div className="right-rail">
           {showHowTo ? (
             <div className="card help-card">
