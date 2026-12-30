@@ -31,7 +31,7 @@ describe('scatterVillage', () => {
   it('plants every kind', () => {
     for (const [kind, list] of Object.entries(scatter.plants)) expect(list.length, kind).toBeGreaterThan(15);
     expect(scatter.grass.length).toBeGreaterThan(5000);
-    expect(scatter.rice.length).toBeGreaterThan(3000);
+    expect(scatter.rice.length).toBeGreaterThan(800);
   });
 
   it('keeps plants off roads, water, paddies and buildings', () => {

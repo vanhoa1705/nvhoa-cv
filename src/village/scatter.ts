@@ -1,5 +1,5 @@
 /** Decides where every plant, tuft and pebble goes. The same seed always gives the same village. */
-import { BANYAN, BOUNDS, CANAL, GATE, HUTS, PADDIES, POND, ROADS, STATIC_OBSTACLES, WELL, YARD, siteById, toVillage } from './layout';
+import { BANYAN, BOUNDS, CANAL, GATE, HUTS, PADDIES, PASTURES, POND, ROADS, STATIC_OBSTACLES, WELL, YARD, siteById, toVillage } from './layout';
 import type { Obstacle, Vec2 } from './layout';
 import type { PlantKind } from './plants';
 import { pick, randomFrom } from './random';
@@ -90,17 +90,21 @@ function isBare(p: Vec2, gap: number): boolean {
   );
 }
 
-const keepsOpen = (p: Vec2, gap: number) => KEEP_OPEN.every((c) => Math.hypot(c.x - p.x, c.z - p.z) > c.radius + gap);
+const keepsOpen = (p: Vec2, gap: number) =>
+  KEEP_OPEN.every((c) => Math.hypot(c.x - p.x, c.z - p.z) > c.radius + gap) &&
+  PASTURES.every(({ x, z, width, depth }) => outsideBox(p, { x, z, halfWidth: width / 2, halfDepth: depth / 2 }) > gap);
 
 function trees(rand: Random, plants: Scatter['plants']): void {
   const trunks: Vec2[] = [];
   for (let i = 0; i < 9000; i++) {
-    const p = { x: rand(-85, 85), z: rand(-85, 62) };
+    const p = { x: rand(-85, 85), z: rand(-85, 78) };
     /** 1 at the village edge, more in the surrounding woods. */
     const edge = Math.max(Math.abs(p.x) / 42, p.z < 0 ? -p.z / 36 : p.z / 60);
     const woods = edge > 1;
-    const amongFields = p.z > 36 && p.z < 58;
-    if (rand(0, 1) < (amongFields ? 0.96 : woods ? 0 : 0.8)) continue;
+    /** Beyond the fields nothing may stand between the camera and a visitor outside the gate. */
+    const inView = p.z > 52 && p.z < 70 && Math.abs(p.x) < 50;
+    const amongFields = p.z > 36 && Math.abs(p.x) < 42 && !woods;
+    if (inView || rand(0, 1) < (amongFields ? 0.96 : woods ? 0 : 0.8)) continue;
     const spacing = woods ? 3.3 : 4.2;
     if (trunks.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < spacing)) continue;
     if (!keepsOpen(p, 0.7) || !isBare(p, 0.9)) continue;

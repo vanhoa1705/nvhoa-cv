@@ -1,11 +1,14 @@
 import { MeshBasicMaterial, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { AnimalFigure } from '../../src/village/animal-rig';
-import { BUFFALO_HOMES, HEN_YARDS, settle } from '../../src/village/animals';
+import { BUFFALO_HOMES, CAT_HOMES, DOG_HOMES, HEN_YARDS, settle } from '../../src/village/animals';
 import { buffaloModel } from '../../src/village/buffalo';
+import { catModel } from '../../src/village/cat';
 import { Clay, lines } from '../../src/village/clay';
+import { dogModel } from '../../src/village/dog';
 import { henModel } from '../../src/village/hen';
-import { PADDIES, STATIC_OBSTACLES } from '../../src/village/layout';
+import { NATURE } from '../../src/village/herd';
+import { CANAL, PADDIES, STATIC_OBSTACLES } from '../../src/village/layout';
 import { gapTo } from '../../src/village/navigation';
 import { emptyScatter, plantObstacles, scatterSteps } from '../../src/village/scatter';
 import { triangles } from './helpers';
@@ -47,10 +50,10 @@ function heights(figure: AnimalFigure): [number, number] {
 }
 
 describe('animal figures', () => {
-  const models = { buffalo: buffaloModel(), hen: henModel('white'), rooster: henModel('red') };
+  const models = { buffalo: buffaloModel(), hen: henModel('white'), rooster: henModel('red'), dog: dogModel('brindle'), cat: catModel('tabby') };
   const at = new Vector3();
 
-  it.each([['buffalo', 1.8, 9500], ['hen', 0.65, 3300], ['rooster', 0.72, 3300]] as const)(
+  it.each([['buffalo', 1.8, 9500], ['hen', 0.65, 3300], ['rooster', 0.72, 3300], ['dog', 0.8, 7800], ['cat', 0.6, 7800]] as const)(
     '%s stays light, and on the ground in every pose',
     (name, tallest, budget) => {
       const { shape } = models[name];
@@ -103,11 +106,9 @@ describe('herd', () => {
   const isField = (o: { x: number; z: number }) => PADDIES.some((p) => p.x === o.x && p.z === o.z);
   const obstacles = [...STATIC_OBSTACLES.filter((o) => !isField(o)), ...plants];
 
-  it('keeps buffaloes in the fields and hens inside the village wall', () => {
-    for (const { x, z, halfWidth, halfDepth } of BUFFALO_HOMES) {
-      expect(PADDIES.some((p) => Math.abs(x - p.x) + halfWidth < p.width / 2 && Math.abs(z - p.z) + halfDepth < p.depth / 2)).toBe(true);
-    }
-    for (const { home } of HEN_YARDS) expect(home.z + home.halfDepth).toBeLessThan(31);
+  it('keeps buffaloes outside the village and everybody else inside its wall', () => {
+    for (const home of BUFFALO_HOMES) expect(home.z - home.halfDepth).toBeGreaterThan(CANAL.z + CANAL.halfWidth);
+    for (const { home } of [...HEN_YARDS, ...DOG_HOMES, ...CAT_HOMES]) expect(home.z + home.halfDepth).toBeLessThan(31);
   });
 
   it('walks everybody around for ten minutes without touching walls, trees or each other', () => {
@@ -122,7 +123,7 @@ describe('herd', () => {
       });
       if (i % 20) continue;
       for (const a of herd.beasts) {
-        const room = a.kind === 'hen' ? 0.3 : 1.3;
+        const room = NATURE[a.kind].radius - 0.05;
         const gaps = obstacles.map((o) => gapTo(o, a));
         for (const b of herd.beasts) if (a !== b) gaps.push(Math.hypot(a.x - b.x, a.z - b.z));
         spare = Math.min(spare, Math.min(...gaps) - room);

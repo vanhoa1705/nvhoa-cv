@@ -3,7 +3,8 @@ import {
   ACESFilmicToneMapping, Color, DirectionalLight, Fog, HemisphereLight, PCFShadowMap, PerspectiveCamera, Quaternion, Scene,
   Vector3, WebGLRenderer
 } from 'three';
-import { Animals } from './animals';
+import { Animals, modelSteps } from './animals';
+import type { AnimalModels } from './animals';
 import { CameraRig, framing, rotateInput } from './camera-rig';
 import { Character } from './character';
 import { SITES, STATIC_OBSTACLES, bridgeHeight } from './layout';
@@ -251,11 +252,13 @@ export class VillageScene {
     signal.throwIfAborted();
     const world = new VillageWorld();
     this.world = world;
+    const models: AnimalModels = new Map();
     this.scene.add(world.root);
     const work: (() => void | Promise<unknown>)[] = [
       ...world.steps(),
       () => this.addVisitor(world),
-      () => this.addAnimals(world),
+      ...modelSteps(models),
+      () => this.addAnimals(world, models),
       () => this.renderer.compileAsync(this.scene, this.camera),
       () => this.drawShadows(world)
     ];
@@ -288,8 +291,8 @@ export class VillageScene {
     });
   }
 
-  private addAnimals(world: VillageWorld): void {
-    this.animals = new Animals(plantObstacles(world.scatter), SUN, this.reducedMotion);
+  private addAnimals(world: VillageWorld, models: AnimalModels): void {
+    this.animals = new Animals(models, plantObstacles(world.scatter), SUN, this.reducedMotion);
     this.scene.add(this.animals.root);
   }
 

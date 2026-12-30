@@ -9,6 +9,7 @@ import { pin } from './animal-rig';
 import type { AnimalModel, Joint, Mood, Pull } from './animal-rig';
 import { egg, SIDES, stick } from './character-shapes';
 import { Clay, joined, lines } from './clay';
+import { ear } from './ear';
 import { geometryFrom, limb, paint, sweep } from './geometry';
 import type { Point } from './geometry';
 
@@ -164,47 +165,22 @@ function horn(side: number): BufferGeometry {
   return paint(g, HORN, (x, y, z) => 1.1 - 0.7 * MathUtils.smoothstep(0.35 - tip.distanceTo(new Vector3(x, y, z)), 0, 0.35));
 }
 
-/** Long leaf-shaped ear, hollow like a scoop, with pale hair inside. It opens forwards and droops a little. */
-function ear(side: number): BufferGeometry {
-  const root = new Vector3(...onHead(side * 0.175, 0.115, -0.07));
-  const along = new Vector3(side, -0.3, -0.12).normalize();
-  const front = new Vector3(side * 0.1, -0.1, 1).normalize();
-  const up = front.clone().cross(along).multiplyScalar(side).normalize();
-  const [rows, columns] = [8, 6];
-  const position: number[] = [];
-  const colors: number[] = [];
-  const index: number[] = [];
-  const [inner, outer, rim] = [new Color('#a8998c'), new Color(HIDE), new Color(TUFT)];
-  // The hollow side first, then the back, a finger's breadth behind it.
-  for (const back of [0, 1]) {
-    for (let i = 0; i <= rows; i++) {
-      const t = i / rows;
-      const half = 0.1 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.13 + t * 0.87)), 0.75) + 0.004;
-      for (let k = 0; k <= columns; k++) {
-        const v = (k / columns) * 2 - 1;
-        const edge = Math.max(Math.abs(v), t > 0.85 ? (t - 0.85) / 0.15 : 0);
-        const deep = (1 - v * v) * (0.045 * (1 - t * 0.6)) + back * 0.012 * (1 - edge ** 4);
-        const p = root.clone()
-          .addScaledVector(along, t * 0.36)
-          .addScaledVector(up, v * half - 0.05 * t * t)
-          .addScaledVector(front, -deep);
-        position.push(p.x, p.y, p.z);
-        const hair = 0.88 + 0.2 * (k % 2);
-        const color = back ? outer.clone() : inner.clone().multiplyScalar(hair).lerp(rim, edge ** 5 * 0.9);
-        colors.push(color.r, color.g, color.b);
-        if (i === rows || k === columns) continue;
-        const o = back * (rows + 1) * (columns + 1);
-        const a = o + i * (columns + 1) + k;
-        const [b, c, d] = [a + 1, a + columns + 1, a + columns + 2];
-        if (side > 0 === !back) index.push(a, c, b, b, c, d);
-        else index.push(a, b, c, b, d, c);
-      }
-    }
-  }
-  const g = geometryFrom(position, position.slice(), index, colors);
-  g.computeVertexNormals();
-  return g;
-}
+/** Long leaf-shaped ear with pale hair inside. It opens forwards and droops a little. */
+const leafEar = (side: number): BufferGeometry =>
+  ear({
+    side,
+    root: new Vector3(...onHead(side * 0.175, 0.115, -0.07)),
+    along: new Vector3(side, -0.3, -0.12),
+    front: new Vector3(side * 0.1, -0.1, 1),
+    length: 0.36,
+    half: (t) => 0.1 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.13 + t * 0.87)), 0.75) + 0.004,
+    bend: 0.05,
+    hollow: 0.045,
+    thick: 0.012,
+    inner: '#a8998c',
+    outer: HIDE,
+    rim: TUFT
+  });
 
 /** Almond-shaped eye at the edge of the forehead, lying in the skin below a heavy lid. */
 function eye(clay: Clay, side: number): BufferGeometry[] {
@@ -268,7 +244,7 @@ function makeBuffalo(): BufferGeometry {
     pin(clay.skin(head, hide, 0.03), pull),
     ...[
       sweep(mouth, 0.005, 0.005, 4, '#120e0d'),
-      ...SIDES.flatMap((side) => [horn(side), ear(side), nostril(clay, side), ...eye(clay, side)])
+      ...SIDES.flatMap((side) => [horn(side), leafEar(side), nostril(clay, side), ...eye(clay, side)])
     ].map((part) => pin(part, NECK)),
     ...hooves,
     pin(sweep(tail, 0.036, 0.014, 6, HIDE), TAIL),
