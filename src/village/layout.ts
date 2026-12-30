@@ -100,13 +100,15 @@ export const ROADS: readonly Road[] = [
   { points: points([25, -15], [25, -17.8]), width: 2.6, surface: 'stone' }
 ];
 
+/** Only a strip of open land lies outside the gate: a small field on each side of the road... */
 export const PADDIES: readonly Paddy[] = [
-  { x: -16, z: 49, width: 18, depth: 10, ripe: true },
-  { x: 16, z: 49, width: 18, depth: 10, ripe: false },
-  { x: -37, z: 49, width: 18, depth: 10, ripe: false },
-  { x: 37, z: 49, width: 18, depth: 10, ripe: true },
-  { x: 47, z: 20, width: 12, depth: 22, ripe: false },
-  { x: -48, z: 14, width: 12, depth: 22, ripe: true }
+  { x: -10.5, z: 48, width: 13, depth: 9, ripe: true },
+  { x: 10.5, z: 48, width: 13, depth: 9, ripe: false }
+];
+/** ...and beside each field a pasture, kept free of trees. */
+export const PASTURES: readonly (Vec2 & { width: number; depth: number })[] = [
+  { x: -26, z: 48, width: 16, depth: 9.5 },
+  { x: 26, z: 48, width: 16, depth: 9.5 }
 ];
 
 export const BOUNDS = { minX: -42, maxX: 42, minZ: -32, maxZ: 50 };

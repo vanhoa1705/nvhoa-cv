@@ -3,7 +3,7 @@ import type { Obstacle, Vec2 } from './layout';
 import { gapTo } from './navigation';
 import type { Random } from './random';
 
-export type Kind = 'buffalo' | 'hen';
+export type Kind = 'buffalo' | 'hen' | 'dog' | 'cat';
 
 /** Piece of land an animal stays in, given by its middle and half its size. */
 export interface Home extends Vec2 {
@@ -27,6 +27,8 @@ interface Nature {
 
 export const NATURE: Record<Kind, Nature> = {
   buffalo: { walk: 0.55, flee: 0.95, turn: 0.55, radius: 1.35, shy: 2.6, rest: [5, 16], farthest: 7 },
+  dog: { walk: 0.85, flee: 1.6, turn: 3, radius: 0.5, shy: 1.1, rest: [4, 12], farthest: 7 },
+  cat: { walk: 0.55, flee: 2.4, turn: 3.5, radius: 0.36, shy: 1.6, rest: [5, 16], farthest: 5 },
   hen: { walk: 0.42, flee: 1.9, turn: 4, radius: 0.32, shy: 1.7, rest: [2, 8], farthest: 3.5 }
 };
 
@@ -41,7 +43,7 @@ export interface Beast extends Vec2 {
   fleeing: boolean;
   /** Seconds left to stand. */
   rest: number;
-  /** Head on the ground. */
+  /** Head on the ground; dogs and cats sit instead. */
   eating: boolean;
   /** Metres walked in this step, turning included; the legs follow it. */
   stride: number;

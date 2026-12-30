@@ -18,7 +18,7 @@ export interface Mood {
   phase: number;
   /** 0 standing, 1 walking. */
   gait: number;
-  /** 0 head up, 1 eating. */
+  /** 0 head up, 1 eating; for dogs and cats 1 is sitting. */
   eat: number;
   /** Seconds, different for every animal. */
   time: number;

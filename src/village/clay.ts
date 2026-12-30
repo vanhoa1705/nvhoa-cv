@@ -85,7 +85,12 @@ export class Clay {
 
   /** Moves a nearby point onto the skin. */
   settle(at: Vector3): Vector3 {
-    for (let i = 0; i < 4; i++) at.addScaledVector(this.normal(at), -this.distance(at.x, at.y, at.z));
+    for (let i = 0; i < 4; i++) {
+      const d = this.distance(at.x, at.y, at.z);
+      // A tenth of a millimetre off: nobody can see it.
+      if (Math.abs(d) < 0.0001) break;
+      at.addScaledVector(this.normal(at), -d);
+    }
     return at;
   }
 
